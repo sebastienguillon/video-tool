@@ -1,7 +1,7 @@
 {
   "name": "video-tool",
   "productName": "Video Tool",
-  "version": "2026.10.0-alpha.1",
+  "version": "2026.11.0",
   "description": "Remove, swap and trim: quick treatments for a batch of videos.",
   "author": "Sébastien Guillon",
   "license": "MIT",

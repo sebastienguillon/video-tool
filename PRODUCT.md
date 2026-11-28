@@ -79,8 +79,7 @@ explains, few options, the command shown rather than hidden, and nothing left ha
   read or understood is renamed `settings.json.unreadable-<date>` or `settings.json.corrupt-<date>`
   and the app starts with the defaults: never silently lost, and never written over while it
   cannot be renamed.
-- Status: alpha (2026.10.0-alpha.1), not released yet; installers come from the GitHub Release
-  workflow.
+- Status: 2026.11.0, the first release; installers come from the GitHub Release workflow.
 
 ## Capabilities and Constraints
 
