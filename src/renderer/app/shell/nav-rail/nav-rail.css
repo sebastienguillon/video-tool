@@ -1,0 +1,75 @@
+/* Wide enough for the macOS traffic lights above it, which end 68 px from the left. */
+:host {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 72px;
+  border-right: 1px solid var(--border);
+  background: var(--chrome-bg);
+}
+
+.titlebar {
+  flex: none;
+  height: var(--toolbar-height);
+  -webkit-app-region: drag;
+}
+
+nav {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+ul {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+
+.settings {
+  margin-top: auto;
+}
+
+.entry {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 64px;
+  height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 500;
+  -webkit-app-region: no-drag;
+}
+
+.entry app-icon {
+  font-size: 20px;
+}
+
+/* Darker than the rail in both schemes: --hover is the rail's own colour in the light one. */
+.entry:hover:not([aria-current='page']) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  color: var(--text);
+}
+
+/* The label keeps the text colour: on its tint, the accent is too faint for text this small. */
+.entry[aria-current='page'] {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.entry[aria-current='page'] app-icon {
+  color: var(--accent);
+}

@@ -1,0 +1,76 @@
+:host {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+}
+
+.stage {
+  min-height: 0;
+  overflow-y: auto;
+  container-type: inline-size;
+}
+
+.empty {
+  max-width: 440px;
+  margin: 48px auto 0;
+  padding: 0 24px;
+  color: var(--text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.empty p {
+  margin: 0 0 4px;
+}
+
+.folder {
+  user-select: text;
+}
+
+.list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.row {
+  border-bottom: 1px solid var(--border);
+  /* Rows out of view are not laid out: a long session stays fast. */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 66px;
+}
+
+.row:focus-visible {
+  outline-offset: -2px;
+}
+
+.row:hover {
+  background: color-mix(in srgb, var(--hover) 50%, transparent);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 26px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  background: var(--chrome-bg);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary {
+  flex: none;
+}
+
+/* Wraps rather than cutting a long message short: what to do next may be at its end. */
+.notice {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}

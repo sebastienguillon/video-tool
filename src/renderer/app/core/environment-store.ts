@@ -1,4 +1,4 @@
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { createLogger } from '@shared/log';
 import type { Environment } from '@shared/model';
 import { MIN_FFMPEG_VERSION } from '@shared/model';
@@ -46,6 +46,23 @@ export class EnvironmentStore {
   readonly installCommand = INSTALL_COMMANDS[this.desktop.platform] ?? 'sudo apt install ffmpeg';
   /** The command that updates ffmpeg on this platform; `null` when there is none to give. */
   readonly updateCommand = UPDATE_COMMANDS[this.desktop.platform] ?? null;
+  /** The system opened videos with the app since this window started listening. */
+  private readonly openedSince = signal(false);
+  /**
+   * The system opened videos with the app that the window has not shown yet: before it started
+   * (`Environment.openedFiles`), or while it was starting, before the rest of it listened.
+   */
+  readonly filesOpened = computed(
+    () => this.openedSince() || this.environment()?.openedFiles === true,
+  );
+
+  constructor() {
+    // From the start, before the environment is asked for: nothing opened meanwhile is missed.
+    const unsubscribe = this.desktop.onFilesOpened(() => {
+      this.openedSince.set(true);
+    });
+    inject(DestroyRef).onDestroy(unsubscribe);
+  }
 
   /**
    * Used as an app initializer, so that the warning about ffmpeg is there from the start. An answer

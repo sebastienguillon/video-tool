@@ -6,6 +6,10 @@ export interface ExecOptions {
   /** Bytes of stdout kept; the process is killed beyond. */
   readonly maxBuffer?: number;
   readonly signal?: AbortSignal;
+  /** Where it runs; the app's own working folder otherwise. */
+  readonly cwd?: string;
+  /** Variables set over the app's own environment. */
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 export interface ExecResult {
@@ -43,6 +47,8 @@ export function execTool(
         timeout: options.timeoutMs,
         maxBuffer: options.maxBuffer ?? 16 * 1024 * 1024,
         ...(options.signal ? { signal: options.signal } : {}),
+        ...(options.cwd === undefined ? {} : { cwd: options.cwd }),
+        ...(options.env === undefined ? {} : { env: { ...process.env, ...options.env } }),
       },
       (error, stdout, stderr) => {
         const errors = stderr.toString('utf8');

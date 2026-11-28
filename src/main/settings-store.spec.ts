@@ -1,5 +1,5 @@
-import type { Recipe, Settings } from '@shared/model';
-import { DEFAULT_RECIPE, DEFAULT_SETTINGS } from '@shared/model';
+import type { DownloadOptions, Recipe, Settings } from '@shared/model';
+import { DEFAULT_DOWNLOAD_OPTIONS, DEFAULT_RECIPE, DEFAULT_SETTINGS } from '@shared/model';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type * as fsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -7,6 +7,7 @@ import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   parseSettingsFile,
+  sanitizeDownload,
   sanitizeOutput,
   sanitizeRecipe,
   sanitizeSettings,
@@ -51,6 +52,22 @@ const RECIPE: Recipe = {
   trimStart: { amount: 1.5, unit: 'seconds' },
   trimEnd: { amount: 12, unit: 'frames' },
   precision: 'fast',
+};
+
+/** Every option away from its default. */
+const DOWNLOAD: DownloadOptions = {
+  folder: path.resolve('/Vidéos/Téléchargements'),
+  template: '%(uploader)s/%(title)s [%(id)s].%(ext)s',
+  impersonate: false,
+  impersonateTarget: 'safari',
+  quality: 'audio',
+  container: 'mp4',
+  audioFormat: 'm4a',
+  noPlaylist: true,
+  subtitles: 'embed',
+  subtitleLanguages: 'fr,en.*',
+  embedMetadata: true,
+  cookiesFrom: 'firefox',
 };
 
 describe('sanitizeRecipe', () => {
@@ -99,11 +116,93 @@ describe('sanitizeOutput', () => {
   });
 });
 
+describe('sanitizeDownload', () => {
+  it('keeps valid options as they are', () => {
+    expect(sanitizeDownload(DOWNLOAD)).toEqual(DOWNLOAD);
+    expect(sanitizeDownload(DEFAULT_DOWNLOAD_OPTIONS)).toEqual(DEFAULT_DOWNLOAD_OPTIONS);
+    expect(sanitizeDownload({ ...DOWNLOAD, cookiesFrom: null }).cookiesFrom).toBeNull();
+  });
+
+  it('puts back the default of each field that is not valid', () => {
+    expect(
+      sanitizeDownload({
+        folder: 'Téléchargements',
+        template: '',
+        impersonate: 'yes',
+        impersonateTarget: 'tor',
+        quality: '360',
+        container: 'webm',
+        audioFormat: 'flac',
+        noPlaylist: 1,
+        subtitles: 'burn',
+        subtitleLanguages: ['en'],
+        embedMetadata: null,
+        cookiesFrom: 'netscape',
+        extra: true,
+      }),
+    ).toEqual(DEFAULT_DOWNLOAD_OPTIONS);
+    for (const [field, value] of [
+      ['folder', 42],
+      ['template', '   '],
+      ['template', 7],
+      ['impersonate', 'false'],
+      ['impersonateTarget', 'Chrome'],
+      ['quality', 1080],
+      ['container', null],
+      ['audioFormat', 'MP3'],
+      ['noPlaylist', 'true'],
+      ['subtitles', false],
+      ['subtitleLanguages', null],
+      ['embedMetadata', 0],
+      ['cookiesFrom', ''],
+    ] as const) {
+      expect(sanitizeDownload({ ...DOWNLOAD, [field]: value }), field).toEqual({
+        ...DOWNLOAD,
+        [field]: DEFAULT_DOWNLOAD_OPTIONS[field],
+      });
+    }
+    expect(sanitizeDownload(null)).toEqual(DEFAULT_DOWNLOAD_OPTIONS);
+    expect(sanitizeDownload([DOWNLOAD])).toEqual(DEFAULT_DOWNLOAD_OPTIONS);
+  });
+
+  it('keeps file name templates and subtitle languages someone could have typed', () => {
+    const template = `${'x'.repeat(990)}.%(ext)s`;
+    expect(sanitizeDownload({ ...DOWNLOAD, template }).template).toBe(template);
+    expect(sanitizeDownload({ ...DOWNLOAD, template: 'x'.repeat(1_001) }).template).toBe(
+      DEFAULT_DOWNLOAD_OPTIONS.template,
+    );
+    // Downloads with subtitles say what is missing; the languages typed so far stay.
+    expect(sanitizeDownload({ ...DOWNLOAD, subtitleLanguages: '' }).subtitleLanguages).toBe('');
+    const languages = 'a'.repeat(200);
+    expect(sanitizeDownload({ ...DOWNLOAD, subtitleLanguages: languages }).subtitleLanguages).toBe(
+      languages,
+    );
+    expect(
+      sanitizeDownload({ ...DOWNLOAD, subtitleLanguages: 'a'.repeat(201) }).subtitleLanguages,
+    ).toBe(DEFAULT_DOWNLOAD_OPTIONS.subtitleLanguages);
+  });
+});
+
 describe('sanitizeSettings', () => {
   it('forgets a track that is not in the audio list', () => {
     expect(sanitizeSettings({ recipe: RECIPE }, new Set(['song'])).recipe.trackId).toBe('song');
     expect(sanitizeSettings({ recipe: RECIPE }, new Set(['other'])).recipe.trackId).toBeNull();
     expect(sanitizeSettings('nonsense', new Set())).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('keeps the tool shown, and the download options field by field', () => {
+    expect(sanitizeSettings({ tool: 'download', download: DOWNLOAD }, new Set())).toEqual({
+      ...DEFAULT_SETTINGS,
+      tool: 'download',
+      download: DOWNLOAD,
+    });
+    expect(
+      sanitizeSettings({ tool: 'settings', download: { ...DOWNLOAD, quality: '4k' } }, new Set()),
+    ).toEqual({
+      ...DEFAULT_SETTINGS,
+      tool: 'treatments',
+      download: { ...DOWNLOAD, quality: 'best' },
+    });
   });
 });
 
@@ -146,8 +245,54 @@ describe('parseSettingsFile', () => {
     const tracks = [{ id: 'song', path: absolute('song.mp3'), suffix: 'Chanson' }];
     const text = JSON.stringify({ version: 1, settings: { recipe: RECIPE }, tracks });
     expect(parseSettingsFile(`\uFEFF${text}`)).toEqual({
-      settings: { recipe: RECIPE, output: DEFAULT_SETTINGS.output },
+      settings: { ...DEFAULT_SETTINGS, recipe: RECIPE },
       tracks,
+    });
+  });
+
+  it('gives the tool, the download options, the layout and the zoom their defaults in files saved before them', () => {
+    const output: Settings['output'] = { location: 'folder', folder: path.resolve('/Sorties') };
+    const text = JSON.stringify({ version: 1, settings: { output }, tracks: [] });
+    expect(parseSettingsFile(text)?.settings).toEqual({
+      recipe: DEFAULT_RECIPE,
+      output,
+      tool: 'treatments',
+      download: DEFAULT_DOWNLOAD_OPTIONS,
+      layout: { treatmentsPanelWidth: 340, downloadOptionsOpen: true },
+      zoomLevel: 0,
+    });
+  });
+
+  it('reads the layout and the zoom, keeping the panel width within bounds', () => {
+    const read = (settings: unknown): Settings | undefined =>
+      parseSettingsFile(JSON.stringify({ version: 1, settings }))?.settings;
+    expect(
+      read({ layout: { treatmentsPanelWidth: 455.6, downloadOptionsOpen: false }, zoomLevel: 1.5 }),
+    ).toMatchObject({
+      layout: { treatmentsPanelWidth: 456, downloadOptionsOpen: false },
+      zoomLevel: 1.5,
+    });
+    expect(read({ layout: { treatmentsPanelWidth: 10 } })?.layout.treatmentsPanelWidth).toBe(280);
+    expect(read({ layout: { treatmentsPanelWidth: 5000 } })?.layout.treatmentsPanelWidth).toBe(640);
+    expect(
+      read({ layout: { treatmentsPanelWidth: '400', downloadOptionsOpen: 'no' } })?.layout,
+    ).toEqual({
+      treatmentsPanelWidth: 340,
+      downloadOptionsOpen: true,
+    });
+    expect(read({ zoomLevel: 'big' })?.zoomLevel).toBe(0);
+    expect(read({ zoomLevel: null })?.zoomLevel).toBe(0);
+  });
+
+  it('reads the tool and the download options', () => {
+    const text = JSON.stringify({
+      version: 1,
+      settings: { tool: 'download', download: { ...DOWNLOAD, template: '' } },
+    });
+    expect(parseSettingsFile(text)?.settings).toEqual({
+      ...DEFAULT_SETTINGS,
+      tool: 'download',
+      download: { ...DOWNLOAD, template: DEFAULT_DOWNLOAD_OPTIONS.template },
     });
   });
 
@@ -209,13 +354,37 @@ describe('SettingsStore', () => {
     const output: Settings['output'] = { location: 'folder', folder: path.resolve('/Sorties') };
     expect(store.update({ recipe: RECIPE })).toEqual({ ...DEFAULT_SETTINGS, recipe: RECIPE });
     // The recipe is kept when only the output changes.
-    expect(store.update({ output })).toEqual({ recipe: RECIPE, output });
+    expect(store.update({ output })).toEqual({ ...DEFAULT_SETTINGS, recipe: RECIPE, output });
     await store.flush();
 
-    expect(saved()).toEqual({ version: 1, settings: { recipe: RECIPE, output }, tracks });
+    const settings: Settings = { ...DEFAULT_SETTINGS, recipe: RECIPE, output };
+    expect(saved()).toEqual({ version: 1, settings, tracks });
     const reloaded = await SettingsStore.load(dataDir);
-    expect(reloaded.settings()).toEqual({ recipe: RECIPE, output });
+    expect(reloaded.settings()).toEqual(settings);
     expect(reloaded.tracks()).toEqual(tracks);
+  });
+
+  it('saves the tool shown and the download options, and loads them back', async () => {
+    const store = await SettingsStore.load(dataDir);
+    expect(store.update({ tool: 'download' })).toEqual({ ...DEFAULT_SETTINGS, tool: 'download' });
+    // The tool is kept when only the download options change, which are replaced as a whole.
+    expect(store.update({ download: DOWNLOAD })).toEqual({
+      ...DEFAULT_SETTINGS,
+      tool: 'download',
+      download: DOWNLOAD,
+    });
+    await store.flush();
+
+    const settings: Settings = { ...DEFAULT_SETTINGS, tool: 'download', download: DOWNLOAD };
+    expect(saved()).toEqual({ version: 1, settings, tracks: [] });
+    const reloaded = await SettingsStore.load(dataDir);
+    expect(reloaded.settings()).toEqual(settings);
+
+    // Back to the Videos folder and the default file name, which an empty field means.
+    expect(
+      reloaded.update({ download: { ...DOWNLOAD, folder: null, template: '' } }).download,
+    ).toEqual({ ...DOWNLOAD, folder: null, template: DEFAULT_DOWNLOAD_OPTIONS.template });
+    await reloaded.flush();
   });
 
   it('sanitizes updates: invalid lengths become 0, an unknown track is forgotten', async () => {

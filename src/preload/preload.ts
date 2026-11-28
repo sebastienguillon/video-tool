@@ -5,7 +5,7 @@
  */
 import type { DesktopBridge, ZoomWheel } from '@shared/desktop-api';
 import { IpcChannel } from '@shared/desktop-api';
-import type { AudioTrack, QueueItem } from '@shared/model';
+import type { AudioTrack, DownloadItem, InstallProgress, QueueItem } from '@shared/model';
 import type { IpcRendererEvent } from 'electron';
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 
@@ -59,6 +59,35 @@ const bridge: DesktopBridge = {
   getSettings: invoke('getSettings'),
   updateSettings: invoke('updateSettings'),
   chooseOutputFolder: invoke('chooseOutputFolder'),
+  onFilesOpened: (listener) =>
+    subscribe(IpcChannel.filesOpened, (openings) => {
+      // The window heard of them: a page that loads later need not show them again.
+      ipcRenderer.send(IpcChannel.filesOpenedSeen, openings);
+      listener();
+    }),
+  copyText: invoke('copyText'),
+  getYtDlp: invoke('getYtDlp'),
+  findYtDlp: invoke('findYtDlp'),
+  latestYtDlpRelease: invoke('latestYtDlpRelease'),
+  installYtDlp: invoke('installYtDlp'),
+  onYtDlpInstallProgress: (listener) =>
+    subscribe(IpcChannel.ytDlpInstallProgress, (progress) => {
+      listener(progress as InstallProgress);
+    }),
+  listDownloads: invoke('listDownloads'),
+  addDownload: invoke('addDownload'),
+  cancelDownloads: invoke('cancelDownloads'),
+  retryDownloads: invoke('retryDownloads'),
+  removeDownloads: invoke('removeDownloads'),
+  clearDownloads: invoke('clearDownloads'),
+  openDownload: invoke('openDownload'),
+  revealDownload: invoke('revealDownload'),
+  onDownloadsChanged: (listener) =>
+    subscribe(IpcChannel.downloadsChanged, (items) => {
+      listener(items as readonly DownloadItem[]);
+    }),
+  chooseDownloadFolder: invoke('chooseDownloadFolder'),
+  openDownloadFolder: invoke('openDownloadFolder'),
 };
 
 contextBridge.exposeInMainWorld('videoTool', bridge);

@@ -1,11 +1,18 @@
-import type { DesktopBridge } from '@shared/desktop-api';
+import type { ClearScope, DesktopBridge, SettingsPatch } from '@shared/desktop-api';
 import type {
   AddResult,
   AudioTrack,
+  DownloadItem,
+  DownloadOptions,
   Environment,
+  InstallProgress,
+  JsRuntime,
   QueueItem,
   Settings,
   VideoInfo,
+  YtDlpInfo,
+  YtDlpRelease,
+  YtDlpStatus,
 } from '@shared/model';
 import { DEFAULT_SETTINGS } from '@shared/model';
 import { trackSuffix } from '@shared/track-suffix';
@@ -23,7 +30,37 @@ export const environment: Environment = {
   appVersion: '2026.10.0-alpha.1',
   ffmpeg: { path: 'C:\\ffmpeg\\bin\\ffmpeg.exe', version: '7.1', supported: true },
   dataDir: 'C:\\Users\\Sébastien\\AppData\\Roaming\\Video Tool',
+  videosDir: 'C:\\Users\\Sébastien\\Videos',
+  openedFiles: false,
 };
+
+/** yt-dlp as winget installs it, able to pass for every browser. */
+export const ytDlpInfo: YtDlpInfo = {
+  path: 'C:\\Users\\Sébastien\\AppData\\Local\\Microsoft\\WinGet\\Links\\yt-dlp.exe',
+  version: '2026.11.23',
+  source: 'system',
+  impersonateTargets: ['chrome', 'edge', 'firefox', 'safari'],
+};
+
+/** Deno, as winget installs it. */
+export const jsRuntime: JsRuntime = {
+  path: 'C:\\Users\\Sébastien\\AppData\\Local\\Microsoft\\WinGet\\Links\\deno.exe',
+  version: '2.6.5',
+};
+
+export const latestRelease: YtDlpRelease = { version: '2026.11.23', size: 23_627_865 };
+
+/** A download of the list, `queued` unless told otherwise. */
+export function downloadItem(id: string, overrides: Partial<DownloadItem> = {}): DownloadItem {
+  return {
+    id,
+    url: `https://www.youtube.com/watch?v=${id}`,
+    folder: environment.videosDir,
+    title: null,
+    state: { kind: 'queued' },
+    ...overrides,
+  };
+}
 
 export const info: VideoInfo = {
   durationSec: 65.4,
@@ -73,10 +110,16 @@ export class FakeDesktop implements DesktopBridge {
   items: readonly QueueItem[] = [];
   tracks: readonly AudioTrack[] = [];
   settings: Settings = DEFAULT_SETTINGS;
+  downloads: readonly DownloadItem[] = [];
+  ytDlp: YtDlpStatus = { found: ytDlpInfo, installable: true, jsRuntime };
   readonly calls: { readonly method: Method; readonly args: readonly unknown[] }[] = [];
   private readonly responders = new Map<Method, (...args: never[]) => unknown>();
   private readonly itemListeners = new Set<Listener<readonly QueueItem[]>>();
   private readonly trackListeners = new Set<Listener<readonly AudioTrack[]>>();
+  private readonly downloadListeners = new Set<Listener<readonly DownloadItem[]>>();
+  private readonly installListeners = new Set<Listener<InstallProgress>>();
+  private readonly filesOpenedListeners = new Set<() => void>();
+  private downloadCount = 0;
 
   readonly pathForFile = (file: File): string =>
     this.call('pathForFile', [file], () => `D:\\Vidéos\\${file.name}`);
@@ -127,13 +170,78 @@ export class FakeDesktop implements DesktopBridge {
     });
   readonly getSettings = (): Promise<Settings> =>
     this.call('getSettings', [], () => Promise.resolve(this.settings));
-  readonly updateSettings = (patch: Partial<Settings>): Promise<Settings> =>
+  readonly updateSettings = (patch: SettingsPatch): Promise<Settings> =>
     this.call('updateSettings', [patch], () => {
       this.settings = { ...this.settings, ...patch };
       return Promise.resolve(this.settings);
     });
   readonly chooseOutputFolder = (): Promise<string | null> =>
     this.call('chooseOutputFolder', [], () => Promise.resolve(null));
+
+  readonly onFilesOpened = (listener: () => void): (() => void) => {
+    this.filesOpenedListeners.add(listener);
+    return () => this.filesOpenedListeners.delete(listener);
+  };
+  readonly copyText = (value: string): Promise<void> =>
+    this.call('copyText', [value], () => Promise.resolve());
+  readonly getYtDlp = (): Promise<YtDlpStatus> =>
+    this.call('getYtDlp', [], () => Promise.resolve(this.ytDlp));
+  readonly findYtDlp = (): Promise<YtDlpStatus> =>
+    this.call('findYtDlp', [], () => Promise.resolve(this.ytDlp));
+  readonly latestYtDlpRelease = (): Promise<YtDlpRelease> =>
+    this.call('latestYtDlpRelease', [], () => Promise.resolve(latestRelease));
+  /** Makes Video Tool's own copy the one found, as the main process does. */
+  readonly installYtDlp = (): Promise<YtDlpStatus> =>
+    this.call('installYtDlp', [], () => {
+      this.ytDlp = {
+        found: {
+          ...ytDlpInfo,
+          path: `${environment.dataDir}\\bin\\yt-dlp.exe`,
+          version: latestRelease.version,
+          source: 'managed',
+        },
+        installable: true,
+        jsRuntime,
+      };
+      return Promise.resolve(this.ytDlp);
+    });
+  readonly onYtDlpInstallProgress = (listener: Listener<InstallProgress>): (() => void) => {
+    this.installListeners.add(listener);
+    return () => this.installListeners.delete(listener);
+  };
+  readonly listDownloads = (): Promise<readonly DownloadItem[]> =>
+    this.call('listDownloads', [], () => Promise.resolve(this.downloads));
+  /** Lists a queued download, as the main process does. */
+  readonly addDownload = (url: string, options: DownloadOptions): Promise<DownloadItem> =>
+    this.call('addDownload', [url, options], () => {
+      this.downloadCount++;
+      const item = downloadItem(`download-${this.downloadCount}`, {
+        url,
+        folder: options.folder ?? environment.videosDir,
+      });
+      this.emitDownloads([...this.downloads, item]);
+      return Promise.resolve(item);
+    });
+  readonly cancelDownloads = (ids: readonly string[] | null): Promise<void> =>
+    this.call('cancelDownloads', [ids], () => Promise.resolve());
+  readonly retryDownloads = (ids: readonly string[]): Promise<void> =>
+    this.call('retryDownloads', [ids], () => Promise.resolve());
+  readonly removeDownloads = (ids: readonly string[]): Promise<void> =>
+    this.call('removeDownloads', [ids], () => Promise.resolve());
+  readonly clearDownloads = (scope: ClearScope): Promise<void> =>
+    this.call('clearDownloads', [scope], () => Promise.resolve());
+  readonly openDownload = (id: string): Promise<void> =>
+    this.call('openDownload', [id], () => Promise.resolve());
+  readonly revealDownload = (id: string): Promise<void> =>
+    this.call('revealDownload', [id], () => Promise.resolve());
+  readonly onDownloadsChanged = (listener: Listener<readonly DownloadItem[]>): (() => void) => {
+    this.downloadListeners.add(listener);
+    return () => this.downloadListeners.delete(listener);
+  };
+  readonly chooseDownloadFolder = (): Promise<string | null> =>
+    this.call('chooseDownloadFolder', [], () => Promise.resolve(null));
+  readonly openDownloadFolder = (): Promise<void> =>
+    this.call('openDownloadFolder', [], () => Promise.resolve());
 
   readonly onItemsChanged = (listener: Listener<readonly QueueItem[]>): (() => void) => {
     this.itemListeners.add(listener);
@@ -166,6 +274,28 @@ export class FakeDesktop implements DesktopBridge {
     this.tracks = tracks;
     this.trackListeners.forEach((listener) => {
       listener(tracks);
+    });
+  }
+
+  /** As the main process does after every change to the download list. */
+  emitDownloads(downloads: readonly DownloadItem[]): void {
+    this.downloads = downloads;
+    this.downloadListeners.forEach((listener) => {
+      listener(downloads);
+    });
+  }
+
+  /** As the main process does while it downloads yt-dlp. */
+  emitInstallProgress(progress: InstallProgress): void {
+    this.installListeners.forEach((listener) => {
+      listener(progress);
+    });
+  }
+
+  /** As the main process does when the system opened videos with the app. */
+  emitFilesOpened(): void {
+    this.filesOpenedListeners.forEach((listener) => {
+      listener();
     });
   }
 

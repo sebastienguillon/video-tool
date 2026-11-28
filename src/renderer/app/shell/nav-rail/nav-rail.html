@@ -1,0 +1,21 @@
+@if (mac) {
+  <div class="titlebar"></div>
+}
+<nav aria-label="Tools">
+  <ul>
+    @for (entry of entries; track entry.view) {
+      <li [class.settings]="entry.view === 'settings'">
+        <button
+          type="button"
+          class="entry"
+          [title]="entry.title"
+          [attr.aria-current]="view() === entry.view ? 'page' : null"
+          (click)="open(entry.view)"
+        >
+          <app-icon [name]="entry.icon" />
+          <span class="label">{{ entry.label }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+</nav>

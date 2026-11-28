@@ -1,0 +1,38 @@
+:host {
+  display: block;
+  padding: 16px 16px 14px;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+}
+
+.input,
+.button {
+  height: 32px;
+}
+
+.input {
+  flex: 1;
+}
+
+.button {
+  font-weight: 600;
+}
+
+/* Where a link dragged over the tool will go. */
+.dropping .input {
+  border: 1px dashed var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--focus-halo);
+}
+
+.message {
+  margin: 6px 0 0;
+  font-size: 12px;
+}
+
+.reason {
+  color: var(--text-muted);
+}

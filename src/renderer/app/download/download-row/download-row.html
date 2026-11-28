@@ -1,0 +1,110 @@
+@let current = item();
+@let state = current.state;
+<div class="text">
+  <span class="name" [title]="current.url">{{ name() }}</span>
+  @if (detail(); as line) {
+    <span class="detail" [title]="line.title">{{ line.text }}</span>
+  }
+  @if (state.kind === 'failed') {
+    <span class="message error-text">{{ state.message }}</span>
+  }
+  @if (savedBeforeFailure(); as saved) {
+    <span class="detail">{{ saved }}</span>
+  }
+</div>
+
+<div class="state">
+  @switch (state.kind) {
+    @case ('queued') {
+      <span class="status"><app-icon name="clock" /> Waiting</span>
+    }
+    @case ('running') {
+      <div class="running">
+        <div
+          class="progress"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [class.indeterminate]="percent() === null"
+          [style.--value]="(percent() ?? 0) / 100"
+          [attr.aria-valuenow]="percent()"
+          [attr.aria-label]="`Downloading ${name()}`"
+        ></div>
+        <span class="status">{{ progressText() }}</span>
+      </div>
+    }
+    @case ('done') {
+      @if (state.files.length === 0) {
+        <span class="status"><app-icon name="alert" /> Nothing was downloaded</span>
+      } @else {
+        <span class="status done">
+          <app-icon name="circle-check" />
+          {{ state.files.length === 1 ? 'Saved' : `Saved ${state.files.length} files` }}
+        </span>
+      }
+    }
+    @case ('failed') {
+      <span class="status error-text"><app-icon name="circle-x" /> Failed</span>
+    }
+    @case ('canceled') {
+      <span class="status"><app-icon name="ban" /> Canceled</span>
+    }
+  }
+</div>
+
+<div class="actions">
+  @if (state.kind === 'done') {
+    @if (state.files.length > 0) {
+      <button
+        type="button"
+        class="icon-button small"
+        title="Open"
+        [attr.aria-label]="`Open ${name()}`"
+        (click)="open()"
+      >
+        <app-icon name="play" />
+      </button>
+    }
+    <button
+      type="button"
+      class="icon-button small"
+      [title]="revealLabel"
+      [attr.aria-label]="`${revealLabel}: ${name()}`"
+      (click)="reveal()"
+    >
+      <app-icon name="folder-open" />
+    </button>
+  }
+  @if (state.kind === 'failed' || state.kind === 'canceled') {
+    <button
+      type="button"
+      class="icon-button small"
+      title="Retry"
+      [attr.aria-label]="`Retry ${name()}`"
+      (click)="retry()"
+    >
+      <app-icon name="rotate-ccw" />
+    </button>
+  }
+  @if (state.kind === 'queued' || state.kind === 'running') {
+    <button
+      type="button"
+      class="icon-button small"
+      title="Cancel"
+      [attr.aria-label]="`Cancel ${name()}`"
+      (click)="cancel()"
+    >
+      <app-icon name="x" />
+    </button>
+  } @else {
+    <button
+      type="button"
+      class="icon-button small"
+      title="Remove from the list"
+      [attr.aria-label]="`Remove ${name()} from the list`"
+      (click)="removeRequested.emit()"
+    >
+      <app-icon name="x" />
+    </button>
+  }
+</div>

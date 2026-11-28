@@ -1,0 +1,40 @@
+:host {
+  display: block;
+}
+
+.header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.icon-button.copied {
+  color: var(--success);
+}
+
+.command {
+  display: block;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+/*
+ * An argument goes to the next line whole, rather than at one of its hyphens; only one longer than
+ * a line (a folder, a link) wraps, anywhere.
+ */
+.word {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

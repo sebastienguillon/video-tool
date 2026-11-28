@@ -107,6 +107,62 @@ code {
   white-space: nowrap;
 }
 
+/* The top of every view: its name, then its actions. On macOS it doubles as the title bar. */
+.toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: var(--toolbar-height);
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--chrome-bg);
+  -webkit-app-region: drag;
+}
+
+.toolbar h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  -webkit-app-region: no-drag;
+}
+
+/* A warning across the view, under its toolbar: something is missing for the view to work. */
+.banner {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--warning-bg);
+  color: var(--text);
+}
+
+.banner app-icon {
+  font-size: 16px;
+  color: var(--warning);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner code {
+  margin-left: 4px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
 .button {
   display: inline-flex;
   flex: none;
@@ -332,6 +388,12 @@ fieldset {
 .section {
   padding: 16px;
   border-bottom: 1px solid var(--border);
+}
+
+/* Parts side by side, as the download options are: the grid spaces them, without rules. */
+.section-grid .section {
+  padding: 0;
+  border-bottom: 0;
 }
 
 .section-title {

@@ -1,0 +1,74 @@
+<section class="section" aria-labelledby="download-extras-heading">
+  <h2 id="download-extras-heading" class="section-title"><app-icon name="plus" /> Extras</h2>
+  <div class="choice">
+    <input
+      id="download-no-playlist"
+      type="checkbox"
+      aria-describedby="download-no-playlist-description"
+      [checked]="options().noPlaylist"
+      (change)="setNoPlaylist($event)"
+    />
+    <label for="download-no-playlist">Only the video, not its playlist</label>
+    <p id="download-no-playlist-description" class="description">
+      For a link to a video that is part of a playlist.
+    </p>
+  </div>
+
+  @if (!audioOnly()) {
+    <div class="field">
+      <label class="label" for="download-subtitles">Subtitles</label>
+      <select
+        id="download-subtitles"
+        class="select"
+        aria-describedby="download-subtitles-hint"
+        (change)="setSubtitles($event)"
+      >
+        @for (choice of subtitleModes; track choice.value) {
+          <option [value]="choice.value" [selected]="options().subtitles === choice.value">
+            {{ choice.label }}
+          </option>
+        }
+      </select>
+      <p id="download-subtitles-hint" class="hint">
+        The uploader’s subtitles; captions made automatically are left out.
+      </p>
+    </div>
+    @if (options().subtitles !== 'none') {
+      <div class="field">
+        <label class="label" for="download-languages">Languages</label>
+        <input
+          id="download-languages"
+          type="text"
+          class="input"
+          spellcheck="false"
+          autocomplete="off"
+          aria-describedby="download-languages-hint"
+          [attr.aria-invalid]="languagesMissing()"
+          [value]="options().subtitleLanguages"
+          (input)="setLanguages($event)"
+        />
+        <p id="download-languages-hint" class="hint" [class.error-text]="languagesMissing()">
+          {{
+            languagesMissing()
+              ? 'Enter the languages of the subtitles.'
+              : 'Comma-separated, like en.*,fr'
+          }}
+        </p>
+      </div>
+    }
+  }
+
+  <div class="choice metadata">
+    <input
+      id="download-metadata"
+      type="checkbox"
+      aria-describedby="download-metadata-description"
+      [checked]="options().embedMetadata"
+      (change)="setEmbedMetadata($event)"
+    />
+    <label for="download-metadata">Embed metadata</label>
+    <p id="download-metadata-description" class="description">
+      Title, date, description and chapters, in the file.
+    </p>
+  </div>
+</section>

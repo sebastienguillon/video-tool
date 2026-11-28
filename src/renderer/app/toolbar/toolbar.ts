@@ -12,7 +12,7 @@ import { DESKTOP } from '../core/desktop';
 import { ItemsStore } from '../core/items-store';
 import { Icon } from '../ui/icon/icon';
 
-/** The title bar: the app name and the actions on the whole list. */
+/** The toolbar of the treatments: their name, and the actions on the whole video list. */
 @Component({
   selector: 'app-toolbar',
   imports: [Icon],

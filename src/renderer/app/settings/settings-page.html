@@ -1,0 +1,74 @@
+@let env = environment.environment();
+
+<header class="toolbar">
+  <h1>Settings</h1>
+</header>
+
+<main class="page">
+  <section aria-labelledby="yt-dlp-heading">
+    <h2 id="yt-dlp-heading">yt-dlp</h2>
+    <p class="lead">The download tool runs yt-dlp, a separate program, to download videos.</p>
+    <app-yt-dlp-settings class="card" />
+  </section>
+
+  <section aria-labelledby="ffmpeg-heading">
+    <h2 id="ffmpeg-heading">ffmpeg</h2>
+    <p class="lead">
+      The treatments run ffmpeg and ffprobe, separate programs; downloads use them to merge and
+      convert what yt-dlp gets.
+    </p>
+    @if (env !== null) {
+      <div class="card">
+        @if (env.ffmpeg; as ffmpeg) {
+          <dl>
+            <dt>Version</dt>
+            <dd>
+              <code>{{ ffmpeg.version }}</code>
+              @if (!ffmpeg.supported) {
+                <span class="warning-text">
+                  Too old: ffmpeg {{ environment.minVersion }} or later is needed.
+                </span>
+              }
+            </dd>
+            <dt>Location</dt>
+            <dd>
+              <code>{{ ffmpeg.path }}</code>
+            </dd>
+          </dl>
+          @if (!ffmpeg.supported) {
+            <p class="hint">
+              @if (environment.updateCommand; as command) {
+                Update it, then restart Video Tool: <code>{{ command }}</code>
+              } @else {
+                Update it, then restart Video Tool.
+              }
+            </p>
+          }
+        } @else {
+          <p class="warning-text">
+            <app-icon name="alert" /> Not found. Video Tool needs ffmpeg to process videos.
+          </p>
+          <p class="hint">
+            Install it, then restart Video Tool: <code>{{ environment.installCommand }}</code>
+          </p>
+        }
+      </div>
+    }
+  </section>
+
+  <section aria-labelledby="about-heading">
+    <h2 id="about-heading">About</h2>
+    @if (env !== null) {
+      <div class="card">
+        <dl>
+          <dt>Version</dt>
+          <dd>{{ env.appVersion }}</dd>
+          <dt>Data folder</dt>
+          <dd>
+            <code>{{ env.dataDir }}</code>
+          </dd>
+        </dl>
+      </div>
+    }
+  </section>
+</main>

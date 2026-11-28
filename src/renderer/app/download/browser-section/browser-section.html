@@ -1,0 +1,56 @@
+<section class="section" aria-labelledby="download-browser-heading">
+  <h2 id="download-browser-heading" class="section-title"><app-icon name="link" /> Browser</h2>
+  <div class="choice">
+    <input
+      id="download-impersonate"
+      type="checkbox"
+      aria-describedby="download-impersonate-description"
+      [checked]="options().impersonate"
+      (change)="setImpersonate($event)"
+    />
+    <label for="download-impersonate">Impersonate a browser</label>
+    <p id="download-impersonate-description" class="description">
+      Some sites refuse requests that do not look like a browser’s.
+    </p>
+  </div>
+  <div class="target">
+    <select
+      class="select"
+      aria-label="Browser to impersonate"
+      [disabled]="!options().impersonate"
+      [attr.aria-describedby]="issue() === null ? null : 'download-impersonate-issue'"
+      (change)="setTarget($event)"
+    >
+      @for (choice of targets; track choice.value) {
+        <option [value]="choice.value" [selected]="options().impersonateTarget === choice.value">
+          {{ choice.label }}
+        </option>
+      }
+    </select>
+    @if (issue(); as message) {
+      <p id="download-impersonate-issue" class="hint warning-text">
+        <app-icon name="alert" /> {{ message }}
+      </p>
+    }
+  </div>
+
+  <div class="field">
+    <label class="label" for="download-cookies">Cookies</label>
+    <select
+      id="download-cookies"
+      class="select"
+      aria-describedby="download-cookies-description"
+      (change)="setCookies($event)"
+    >
+      <option value="" [selected]="options().cookiesFrom === null">None</option>
+      @for (choice of browsers; track choice.value) {
+        <option [value]="choice.value" [selected]="options().cookiesFrom === choice.value">
+          {{ choice.label }}
+        </option>
+      }
+    </select>
+    <p id="download-cookies-description" class="hint">
+      For videos you must be signed in to see. The browser may need to be closed first.
+    </p>
+  </div>
+</section>

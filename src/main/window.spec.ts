@@ -1,9 +1,51 @@
+import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import type { BrowserWindow, WindowSessionEndEvent } from 'electron';
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
-import { guardSessionEnd, originOf } from './window';
+import { createMainWindow, guardSessionEnd, originOf, stopQuestion } from './window';
 
-vi.mock('electron', () => ({ BrowserWindow: {}, nativeTheme: {} }));
+type OpenHandler = (details: { readonly url: string }) => { readonly action: 'allow' | 'deny' };
+type NavigateListener = (event: { readonly preventDefault: () => void }, target: string) => void;
+
+/** Just what `createMainWindow` uses of a window; the last one made is kept. */
+const electron = vi.hoisted(() => {
+  class FakeWindow {
+    static last: FakeWindow | null = null;
+    openHandler: OpenHandler | null = null;
+    willNavigate: NavigateListener | null = null;
+    readonly webContents = {
+      setWindowOpenHandler: (handler: OpenHandler): void => {
+        this.openHandler = handler;
+      },
+      on: (name: string, listener: NavigateListener): void => {
+        if (name === 'will-navigate') {
+          this.willNavigate = listener;
+        }
+      },
+      // Zooming listens here too (see zoom.spec.ts).
+      ipc: { on: (): void => undefined },
+    };
+
+    constructor() {
+      FakeWindow.last = this;
+    }
+
+    once(): void {
+      // Never shown.
+    }
+
+    loadURL(): Promise<void> {
+      return Promise.resolve();
+    }
+  }
+  return { FakeWindow, openExternal: vi.fn(() => Promise.resolve()) };
+});
+
+vi.mock('electron', () => ({
+  BrowserWindow: electron.FakeWindow,
+  nativeTheme: { shouldUseDarkColors: false },
+  shell: { openExternal: electron.openExternal },
+}));
 
 describe('originOf', () => {
   it('gives the scheme and host of the app and of the dev server', () => {
@@ -25,6 +67,73 @@ describe('originOf', () => {
       expect(originOf(url), url).not.toBe(app);
     }
     expect(originOf('not a url')).toBeNull();
+  });
+});
+
+describe('createMainWindow', () => {
+  const open = (): InstanceType<typeof electron.FakeWindow> => {
+    createMainWindow({ url: 'app://bundle/', preload: '/app/preload.cjs' });
+    const window = electron.FakeWindow.last;
+    if (window === null) {
+      throw new Error('No window was made.');
+    }
+    return window;
+  };
+
+  it('opens the pages the interface links to in the default browser, and nothing else', () => {
+    const window = open();
+    expect(window.openHandler?.({ url: YT_DLP_PAGE })).toEqual({ action: 'deny' });
+    expect(electron.openExternal).toHaveBeenCalledExactlyOnceWith(YT_DLP_PAGE);
+
+    electron.openExternal.mockClear();
+    for (const url of [
+      `${YT_DLP_PAGE}/releases`,
+      'https://example.com/',
+      'file:///C:/Windows/System32/calc.exe',
+      'app://bundle/settings',
+    ]) {
+      expect(window.openHandler?.({ url }), url).toEqual({ action: 'deny' });
+    }
+    expect(electron.openExternal).not.toHaveBeenCalled();
+  });
+
+  it('never leaves the pages of the app', () => {
+    const window = open();
+    const navigate = (target: string): boolean => {
+      const preventDefault = vi.fn();
+      window.willNavigate?.({ preventDefault }, target);
+      return preventDefault.mock.calls.length === 0;
+    };
+    expect(navigate('app://bundle/index.html')).toBe(true);
+    expect(navigate(YT_DLP_PAGE)).toBe(false);
+    expect(navigate('file:///home/seb/clip.mp4')).toBe(false);
+  });
+});
+
+describe('stopQuestion', () => {
+  it('names what quitting would stop', () => {
+    expect(stopQuestion({ processing: true, downloading: false })).toMatchObject({
+      message: 'Videos are still being processed.',
+      detail: 'Quit and stop them? Unfinished videos are deleted; originals are not touched.',
+      buttons: ['Keep processing', 'Quit'],
+    });
+    expect(stopQuestion({ processing: false, downloading: true })).toMatchObject({
+      message: 'Videos are still being downloaded.',
+      detail: 'Quit and stop them? Unfinished downloads are deleted; files already saved are kept.',
+      buttons: ['Keep downloading', 'Quit'],
+    });
+    expect(stopQuestion({ processing: true, downloading: true })).toMatchObject({
+      message: 'Videos are still being processed and downloaded.',
+      buttons: ['Keep going', 'Quit'],
+    });
+  });
+
+  it('keeps going unless told to quit', () => {
+    expect(stopQuestion({ processing: false, downloading: true })).toMatchObject({
+      type: 'warning',
+      defaultId: 0,
+      cancelId: 0,
+    });
   });
 });
 

@@ -1,0 +1,67 @@
+/* A column, not a grid: the banner comes and goes, and the workspace must take the rest either way. */
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+/*
+ * The link and its options on top, the downloads under them. When the window is too short for
+ * both, the options scroll: the downloads keep a few rows of their own.
+ */
+.workspace {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Positioned, so that visually hidden labels scroll with it instead of stretching the page. */
+.setup {
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+app-download-list {
+  flex: 1 1 0;
+  min-height: 160px;
+}
+
+.options {
+  padding: 0 16px 16px;
+}
+
+.options-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.options-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* As many columns as the width takes, each wide enough for its fields. */
+.section-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px 28px;
+  margin-bottom: 16px;
+}
+
+/* No wider than its column: a long folder is cut short, rather than spilling over the next. */
+.files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+}

@@ -1,0 +1,53 @@
+<section class="section" aria-labelledby="download-quality-heading">
+  <h2 id="download-quality-heading" class="section-title"><app-icon name="film" /> Quality</h2>
+  <select
+    id="download-quality"
+    class="select"
+    aria-labelledby="download-quality-heading"
+    (change)="setQuality($event)"
+  >
+    @for (choice of qualities; track choice.value) {
+      <option [value]="choice.value" [selected]="options().quality === choice.value">
+        {{ choice.label }}
+      </option>
+    }
+  </select>
+
+  <div class="field">
+    <label for="download-format">Format</label>
+    @if (audioOnly()) {
+      <select
+        id="download-format"
+        class="select"
+        aria-describedby="download-format-description"
+        (change)="setAudioFormat($event)"
+      >
+        @for (choice of audioFormats; track choice.value) {
+          <option [value]="choice.value" [selected]="options().audioFormat === choice.value">
+            {{ choice.label }}
+          </option>
+        }
+      </select>
+      <p id="download-format-description" class="hint">
+        Original keeps the sound as it was published; the others convert it.
+      </p>
+    } @else {
+      <select
+        id="download-format"
+        class="select"
+        aria-describedby="download-format-description"
+        (change)="setContainer($event)"
+      >
+        @for (choice of containers; track choice.value) {
+          <option [value]="choice.value" [selected]="options().container === choice.value">
+            {{ choice.label }}
+          </option>
+        }
+      </select>
+      <p id="download-format-description" class="hint">
+        MP4 takes H.264 and AAC, which play almost everywhere, even when a sharper video exists in
+        another codec. MKV keeps the best there is, as it is.
+      </p>
+    }
+  </div>
+</section>

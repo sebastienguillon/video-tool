@@ -1,0 +1,33 @@
+<form [class.dropping]="dropping()" (submit)="submit($event)">
+  <label class="visually-hidden" for="download-link">Video link</label>
+  <div class="controls">
+    <input
+      #field
+      id="download-link"
+      type="text"
+      class="input"
+      inputmode="url"
+      spellcheck="false"
+      autocomplete="off"
+      placeholder="Paste a link to a video or a playlist"
+      [attr.aria-invalid]="invalid()"
+      [attr.aria-describedby]="error() === null ? null : 'download-link-error'"
+      [value]="draft()"
+      (input)="onInput($event)"
+    />
+    <button
+      type="submit"
+      class="button primary"
+      [attr.aria-disabled]="blocker() !== null || adding() ? 'true' : null"
+      [attr.aria-describedby]="blocker() === null ? null : 'download-reason'"
+    >
+      <app-icon name="download" /> Download
+    </button>
+  </div>
+  @if (error(); as message) {
+    <p id="download-link-error" class="message error-text" role="alert">{{ message }}</p>
+  }
+  @if (blocker(); as reason) {
+    <p id="download-reason" class="message reason">{{ reason }}</p>
+  }
+</form>

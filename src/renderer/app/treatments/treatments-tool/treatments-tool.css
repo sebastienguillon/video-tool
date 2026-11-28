@@ -1,0 +1,35 @@
+/* A column, not a grid: the banner comes and goes, and the body must take the rest either way. */
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.workspace {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.panel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Positioned, so that visually hidden labels scroll with it instead of stretching the page. */
+.sections {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}

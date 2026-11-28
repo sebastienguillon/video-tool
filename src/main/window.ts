@@ -1,10 +1,15 @@
-import { BrowserWindow, nativeTheme } from 'electron';
+import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
+import type { MessageBoxOptions } from 'electron';
+import { BrowserWindow, nativeTheme, shell } from 'electron';
 import { handleZoom } from './zoom';
 
 export interface MainWindowOptions {
   readonly url: string;
   readonly preload: string;
 }
+
+/** The web pages the interface links to (`target="_blank"`): they open in the default browser. */
+const EXTERNAL_PAGES: ReadonlySet<string> = new Set([YT_DLP_PAGE]);
 
 /** Matches the renderer's background tokens, so the window never flashes white on open. */
 const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;
@@ -46,9 +51,15 @@ export function createMainWindow({ url, preload }: MainWindowOptions): BrowserWi
   });
 
   // The app never leaves its own pages: this also keeps a video dropped outside the drop zone from
-  // replacing the app (Chromium would navigate to it).
+  // replacing the app (Chromium would navigate to it). The few web pages it links to open in the
+  // default browser.
   const origin = originOf(url);
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  window.webContents.setWindowOpenHandler(({ url: target }) => {
+    if (EXTERNAL_PAGES.has(target)) {
+      void shell.openExternal(target);
+    }
+    return { action: 'deny' };
+  });
   window.webContents.on('will-navigate', (event, target) => {
     if (originOf(target) !== origin) {
       event.preventDefault();
@@ -61,6 +72,47 @@ export function createMainWindow({ url, preload }: MainWindowOptions): BrowserWi
 
   void window.loadURL(url);
   return window;
+}
+
+/** What would stop if the app quit now. */
+export interface Work {
+  /** Videos are queued or being processed. */
+  readonly processing: boolean;
+  /** Downloads are queued or running. */
+  readonly downloading: boolean;
+}
+
+/** The question asked before quitting stops `work`, at least one part of which is going on. */
+export function stopQuestion({ processing, downloading }: Work): MessageBoxOptions {
+  /** `keep`: the button that cancels, which is the default. */
+  const question = (message: string, detail: string, keep: string): MessageBoxOptions => ({
+    type: 'warning',
+    message,
+    detail,
+    buttons: [keep, 'Quit'],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (!downloading) {
+    return question(
+      'Videos are still being processed.',
+      'Quit and stop them? Unfinished videos are deleted; originals are not touched.',
+      'Keep processing',
+    );
+  }
+  if (!processing) {
+    return question(
+      'Videos are still being downloaded.',
+      'Quit and stop them? Unfinished downloads are deleted; files already saved are kept.',
+      'Keep downloading',
+    );
+  }
+  return question(
+    'Videos are still being processed and downloaded.',
+    'Quit and stop them? Unfinished videos and downloads are deleted; originals are not touched.',
+    'Keep going',
+  );
 }
 
 export interface SessionEndHooks {

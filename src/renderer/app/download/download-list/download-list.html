@@ -1,0 +1,39 @@
+<div class="stage">
+  @if (items().length === 0) {
+    <div class="empty">
+      <p>Paste a link, then Download.</p>
+      @if (folder(); as path) {
+        <p class="folder">Videos are saved in {{ path }}.</p>
+      }
+    </div>
+  } @else {
+    <ul class="list" aria-label="Downloads">
+      @for (item of items(); track item.id) {
+        <li
+          #row
+          class="row"
+          tabindex="0"
+          [attr.aria-label]="name(item)"
+          (keydown)="onKeydown($event, item)"
+        >
+          <app-download-row
+            [item]="item"
+            (removeRequested)="remove(item, row)"
+            (rowFocusRequested)="keepFocus(row)"
+          />
+        </li>
+      }
+    </ul>
+  }
+</div>
+<footer class="status">
+  <span class="summary">{{ summary() }}</span>
+  <p
+    class="notice"
+    role="status"
+    [class.warning-text]="notice()?.tone === 'warning'"
+    [class.error-text]="notice()?.tone === 'error'"
+  >
+    {{ notice()?.text }}
+  </p>
+</footer>

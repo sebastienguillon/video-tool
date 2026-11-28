@@ -1,0 +1,59 @@
+@let state = check();
+
+<div class="check">
+  <button
+    #checkButton
+    type="button"
+    class="button"
+    [attr.aria-disabled]="state.step === 'checking' ? 'true' : null"
+    (click)="checkForUpdates()"
+  >
+    Check for updates
+  </button>
+  <!-- Always there, so that screen readers announce what comes into it. -->
+  <span class="outcome" role="status">
+    @switch (state.step) {
+      @case ('checking') {
+        <app-icon class="spin" name="loader" /> Checking GitHub…
+      }
+      @case ('done') {
+        @switch (state.comparison) {
+          @case ('current') {
+            yt-dlp is up to date: {{ state.release.version }} is the latest release.
+          }
+          @case ('outdated') {
+            yt-dlp {{ state.release.version }} is available; this one is {{ info().version }}.
+          }
+          @case ('unknown') {
+            <!-- A build named otherwise than after its date: from pip with a suffix, say. -->
+            The latest release is {{ state.release.version }}; this build ({{ info().version }})
+            cannot be compared with it.
+          }
+        }
+      }
+      @case ('error') {
+        <span class="error-text">{{ state.message }}</span>
+      }
+    }
+  </span>
+  @if (action(); as todo) {
+    <button
+      type="button"
+      class="button primary"
+      [attr.aria-disabled]="installing() ? 'true' : null"
+      (click)="install()"
+    >
+      {{ todo === 'update' ? 'Update' : 'Download Video Tool’s own copy' }}
+    </button>
+  }
+</div>
+
+@if (outdated() && info().source === 'system') {
+  <p class="hint">
+    @if (command(); as line) {
+      Update it, then check again: <code>{{ line }}</code>
+    } @else {
+      Update it the way you installed it, then check again.
+    }
+  </p>
+}

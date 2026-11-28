@@ -1,9 +1,27 @@
-import type { AddResult, AudioTrack, Environment, QueueItem, Recipe, Settings } from './model';
+import type {
+  AddResult,
+  AudioTrack,
+  DownloadItem,
+  DownloadOptions,
+  Environment,
+  InstallProgress,
+  QueueItem,
+  Recipe,
+  Settings,
+  YtDlpRelease,
+  YtDlpStatus,
+} from './model';
+
+/** The settings the renderer may change: all but the window's zoom, which the main process keeps. */
+export type SettingsPatch = Partial<Omit<Settings, 'zoomLevel'>>;
 
 /** Which file of a video-list item to open or reveal. */
 export type ItemFile = 'source' | 'output';
 
-/** Which items `clearItems` removes. `finished`: done, failed, canceled and unsupported ones. */
+/**
+ * Which items `clearItems` and `clearDownloads` remove. `finished`: done, failed, canceled (and
+ * unsupported) ones.
+ */
 export type ClearScope = 'all' | 'finished';
 
 /**
@@ -62,9 +80,59 @@ export interface DesktopBridge {
 
   // Settings, persisted.
   readonly getSettings: () => Promise<Settings>;
-  readonly updateSettings: (patch: Partial<Settings>) => Promise<Settings>;
+  /** Any setting but `zoomLevel`: the main process keeps the window's zoom. */
+  readonly updateSettings: (patch: SettingsPatch) => Promise<Settings>;
   /** Asks for the output folder in a dialog; `null` if canceled. Does not change the settings. */
   readonly chooseOutputFolder: () => Promise<string | null>;
+  /**
+   * Called when the system opens videos with the running app (Finder's Open With, a drop on the
+   * Dock icon, a second launch with files): they were added to the video list.
+   */
+  readonly onFilesOpened: (listener: () => void) => () => void;
+  /** Puts text on the clipboard. */
+  readonly copyText: (text: string) => Promise<void>;
+
+  // yt-dlp, which the download tool runs.
+  /** yt-dlp as last found; the first call waits for the search that starts with the app. */
+  readonly getYtDlp: () => Promise<YtDlpStatus>;
+  /** Looks for yt-dlp again: after the user installed or updated it outside the app, say. */
+  readonly findYtDlp: () => Promise<YtDlpStatus>;
+  /** The latest yt-dlp release that GitHub lists; asks GitHub each time. */
+  readonly latestYtDlpRelease: () => Promise<YtDlpRelease>;
+  /**
+   * Downloads the latest yt-dlp executable for this system into the data folder, checks it against
+   * the SHA-256 that GitHub publishes for it, makes it Video Tool's own copy, which is used from
+   * then on, and resolves to the new status. Progress arrives through `onYtDlpInstallProgress`.
+   * Refused while downloads run, or while another install does.
+   */
+  readonly installYtDlp: () => Promise<YtDlpStatus>;
+  readonly onYtDlpInstallProgress: (listener: (progress: InstallProgress) => void) => () => void;
+
+  // Download list, for this session only. One download runs at a time.
+  readonly listDownloads: () => Promise<readonly DownloadItem[]>;
+  /**
+   * Queues a download of `url` with `options` and resolves to its item; changes arrive through
+   * `onDownloadsChanged`. Rejects, with a message meant for the user, when the link, the options,
+   * the folder or yt-dlp cannot be used.
+   */
+  readonly addDownload: (url: string, options: DownloadOptions) => Promise<DownloadItem>;
+  /** Cancels the given queued or running downloads, or all of them (`null`); partial files go. */
+  readonly cancelDownloads: (ids: readonly string[] | null) => Promise<void>;
+  /** Queues failed or canceled downloads again, with the link and options they had. */
+  readonly retryDownloads: (ids: readonly string[]) => Promise<void>;
+  /** Removes downloads from the list, canceling a queued or running one; files are untouched. */
+  readonly removeDownloads: (ids: readonly string[]) => Promise<void>;
+  readonly clearDownloads: (scope: ClearScope) => Promise<void>;
+  /** Opens the file of a download with the system's default app; a playlist's first file. */
+  readonly openDownload: (id: string) => Promise<void>;
+  /** Shows the file of a download in the file manager; its folder while it has none. */
+  readonly revealDownload: (id: string) => Promise<void>;
+  /** Called with the whole list after every change (progress included, at most a few times a second). */
+  readonly onDownloadsChanged: (listener: (items: readonly DownloadItem[]) => void) => () => void;
+  /** Asks for the download folder in a dialog; `null` if canceled. Does not change the settings. */
+  readonly chooseDownloadFolder: () => Promise<string | null>;
+  /** Opens the folder downloads are saved in, as the settings say, in the file manager. */
+  readonly openDownloadFolder: () => Promise<void>;
 }
 
 /**
@@ -82,8 +150,8 @@ export interface ZoomWheel {
 }
 
 /**
- * `invoke` channels (renderer → main), `send` channels (main → renderer), and `wheelZoom`, which the
- * preload sends to the main process.
+ * `invoke` channels (renderer → main), `send` channels (main → renderer), and `wheelZoom` and
+ * `filesOpenedSeen`, which the preload sends to the main process.
  */
 export const IpcChannel = {
   getEnvironment: 'app:environment',
@@ -108,6 +176,26 @@ export const IpcChannel = {
   updateSettings: 'settings:update',
   chooseOutputFolder: 'settings:choose-output-folder',
   wheelZoom: 'window:wheel-zoom',
+  filesOpened: 'app:files-opened',
+  /** Sent back by the preload: the window heard of the openings `filesOpened` counted. */
+  filesOpenedSeen: 'app:files-opened-seen',
+  copyText: 'app:copy-text',
+  getYtDlp: 'ytdlp:get',
+  findYtDlp: 'ytdlp:find',
+  latestYtDlpRelease: 'ytdlp:latest-release',
+  installYtDlp: 'ytdlp:install',
+  ytDlpInstallProgress: 'ytdlp:install-progress',
+  listDownloads: 'downloads:list',
+  addDownload: 'downloads:add',
+  cancelDownloads: 'downloads:cancel',
+  retryDownloads: 'downloads:retry',
+  removeDownloads: 'downloads:remove',
+  clearDownloads: 'downloads:clear',
+  openDownload: 'downloads:open',
+  revealDownload: 'downloads:reveal',
+  downloadsChanged: 'downloads:changed',
+  chooseDownloadFolder: 'downloads:choose-folder',
+  openDownloadFolder: 'downloads:open-folder',
 } as const;
 
 /** `thumb://video/<item id>`: a still from a video of the list (JPEG). */

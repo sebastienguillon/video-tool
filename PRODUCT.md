@@ -22,6 +22,13 @@ single pass, and writes the results as new files.
 Success: going from a folder of clips to treated copies takes a drop, a few clicks and the encoding
 time; the user never types an ffmpeg command, and never wonders whether an original was touched.
 
+The treatments are one of the app's tools, listed down the left of the window, and the window opens
+on the last one used. The second, **Download**, saves videos from the web with yt-dlp: paste a link,
+click Download. Its options are the few a download needs (where to save, quality, format,
+impersonating a browser, cookies, playlist, subtitles, metadata, file name), and it shows the yt-dlp
+command they make, so that the user never types that one either. Settings says which yt-dlp and
+ffmpeg the app uses, checks for a newer yt-dlp and downloads it.
+
 ## Positioning
 
 Four commitments define Video Tool, and future work must not trade any of them away:
@@ -38,6 +45,9 @@ Four commitments define Video Tool, and future work must not trade any of them a
   time, with progress, cancel and retry.
 - **Plain about trade-offs.** Exact or fast cuts, what re-encoding costs, why a video cannot be
   processed: said in plain words, before the run whenever it can be known.
+
+New tools follow the same lines: one job each, done with a separate program the app finds and
+explains, few options, the command shown rather than hidden, and nothing left half-written.
 
 ## Operating Context
 
@@ -57,6 +67,13 @@ Four commitments define Video Tool, and future work must not trade any of them a
   option names each version has; one too old to have them (before 3.4) is refused, with the command
   that updates it where there is one. Installers do not bundle them yet: users install ffmpeg
   themselves.
+- yt-dlp is a separate program too, needed only by the Download tool. The app uses its own copy
+  (`bin/` in the data folder), downloaded from yt-dlp's GitHub releases on request and checked
+  against the SHA-256 GitHub publishes, or else one on the `PATH` or in the usual install folders
+  (winget, Scoop, Chocolatey, Homebrew, pipx, snap). It never contacts GitHub unless the user asks.
+  yt-dlp runs in a folder of the data folder (never where the app was started, whose `yt-dlp.conf`
+  it would read), with a `PATH` that also holds those install folders, so that it finds Deno,
+  which YouTube needs; Settings says whether it did.
 - The data folder holds `settings.json`: the settings and the audio list. A file that cannot be
   read or understood is renamed `settings.json.unreadable-<date>` or `settings.json.corrupt-<date>`
   and the app starts with the defaults: never silently lost, and never written over while it
@@ -102,10 +119,28 @@ Four commitments define Video Tool, and future work must not trade any of them a
   video fails that video, saying why, without stopping the others. Quitting during a run asks
   first; a Windows shutdown, restart or sign-out during one is held off (the user can cancel it),
   and if it goes ahead, ffmpeg is stopped and its partial file deleted before the app exits.
+- Tools: a rail down the left lists Treatments and Download, with Settings at the bottom; Ctrl+1,
+  Ctrl+2 and Ctrl+, (⌘ on macOS). The window opens on the last tool used, or on Treatments when the
+  system opened videos with the app. Files dropped on the window are taken by Treatments only.
+  Ctrl (⌘) with the mouse wheel zooms the window; the treatments panel is resized by dragging its
+  edge; both are kept across restarts.
+- Download: a link (typed, pasted or dropped from a browser), with the options under it in columns
+  (they fold away under their command), then the download list; the options are kept across
+  restarts; the defaults make `yt-dlp --impersonate chrome -o "<Videos>/%(title)s.%(ext)s" <URL>`,
+  and the command is shown, ready to copy. One download at a time, with title, progress, speed and
+  time left, cancel and retry; the list lasts for the session. A download that does not finish
+  deletes what it was writing (`.part` files, fragments, formats waiting to be merged), never a file
+  that was there before or a video it saved. Quitting during downloads asks first, as for runs.
+- Settings: yt-dlp's version, where it is and whether it is the app's own copy, the browsers it can
+  impersonate, a check for a newer release (on request), and a button that installs or updates the
+  app's own copy; a yt-dlp installed otherwise gets the command that updates it. Also ffmpeg's
+  version and path, the app's version and the data folder.
 - Terminology: _video list_, _audio list_, _soundtrack_, _treatments_, _trim_, _exact_ and _fast_
-  cuts, _source_ (the original video), _output_ (the new file), _output folder_, _data folder_.
-- Architecture: the main process owns the lists, the settings and the ffmpeg processes; the
-  renderer only shows them and asks for changes. No runtime npm dependencies and no native addons.
+  cuts, _source_ (the original video), _output_ (the new file), _output folder_, _data folder_;
+  _tools_ (Treatments, Download), _download list_, _link_, _Video Tool’s own copy_ (of yt-dlp).
+- Architecture: the main process owns the lists, the settings, and the ffmpeg and yt-dlp
+  processes; the renderer only shows them and asks for changes. No runtime npm dependencies and no
+  native addons.
 - License: MIT, for the app's own code. If installers ever bundle `ffmpeg`/`ffprobe`, releases must
   honour ffmpeg's license: an LGPL build comes with its license text and a pointer to its source; a
   GPL build (any with libx264 or libx265) must meet the GPL, which asks more.

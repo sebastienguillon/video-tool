@@ -1,15 +1,31 @@
 import { createLogger } from '@shared/log';
 import type {
+  AudioFormat,
   AudioMode,
+  CookiesBrowser,
   CutPrecision,
+  DownloadOptions,
+  DownloadQuality,
+  ImpersonateTarget,
+  LayoutSettings,
   OutputLocation,
   OutputSettings,
   Recipe,
   Settings,
+  SubtitleMode,
+  ToolId,
   Trim,
   TrimUnit,
+  VideoContainer,
 } from '@shared/model';
-import { AUDIO_EXTENSIONS, DEFAULT_RECIPE, DEFAULT_SETTINGS } from '@shared/model';
+import {
+  AUDIO_EXTENSIONS,
+  DEFAULT_DOWNLOAD_OPTIONS,
+  DEFAULT_LAYOUT,
+  DEFAULT_RECIPE,
+  DEFAULT_SETTINGS,
+  TREATMENTS_PANEL_WIDTHS,
+} from '@shared/model';
 import { trackSuffix } from '@shared/track-suffix';
 import { randomUUID } from 'node:crypto';
 import {
@@ -30,6 +46,10 @@ const log = createLogger('settings');
 
 export const SETTINGS_FILE = 'settings.json';
 const FORMAT_VERSION = 1;
+
+/** Longer file name templates and subtitle languages are not something someone typed. */
+const MAX_TEMPLATE_LENGTH = 1_000;
+const MAX_SUBTITLE_LANGUAGES_LENGTH = 200;
 
 /** An audio list entry as saved; its name, duration and status are found again at launch. */
 export interface SavedTrack {
@@ -60,6 +80,41 @@ export const isAudioMode = memberOf(AUDIO_MODES);
 export const isTrimUnit = memberOf(TRIM_UNITS);
 export const isCutPrecision = memberOf(CUT_PRECISIONS);
 export const isOutputLocation = memberOf(OUTPUT_LOCATIONS);
+// The same, with the record written in place: the type argument requires every member.
+export const isToolId = memberOf<ToolId>({ treatments: true, download: true });
+export const isImpersonateTarget = memberOf<ImpersonateTarget>({
+  chrome: true,
+  edge: true,
+  firefox: true,
+  safari: true,
+});
+export const isDownloadQuality = memberOf<DownloadQuality>({
+  best: true,
+  '2160': true,
+  '1440': true,
+  '1080': true,
+  '720': true,
+  '480': true,
+  audio: true,
+});
+export const isVideoContainer = memberOf<VideoContainer>({ auto: true, mp4: true, mkv: true });
+export const isAudioFormat = memberOf<AudioFormat>({
+  auto: true,
+  mp3: true,
+  m4a: true,
+  opus: true,
+});
+export const isSubtitleMode = memberOf<SubtitleMode>({ none: true, embed: true, files: true });
+export const isCookiesBrowser = memberOf<CookiesBrowser>({
+  chrome: true,
+  edge: true,
+  firefox: true,
+  safari: true,
+  brave: true,
+  opera: true,
+  vivaldi: true,
+  chromium: true,
+});
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -110,14 +165,90 @@ export function sanitizeOutput(value: unknown): OutputSettings {
   };
 }
 
-/** The recipe's track must be one of `trackIds`, else it is `null`. */
+/**
+ * Field by field: what is not valid takes its default value. A file name template must hold more
+ * than white space; an empty list of subtitle languages is kept, for `downloadOptionsIssue` to
+ * point out when subtitles are on.
+ */
+/** Field by field: a width out of bounds goes back to the bounds, what is not valid to its default. */
+export function sanitizeLayout(value: unknown): LayoutSettings {
+  const { treatmentsPanelWidth, downloadOptionsOpen } = fields(value);
+  return {
+    treatmentsPanelWidth:
+      typeof treatmentsPanelWidth === 'number' && Number.isFinite(treatmentsPanelWidth)
+        ? Math.round(
+            Math.min(
+              TREATMENTS_PANEL_WIDTHS.max,
+              Math.max(TREATMENTS_PANEL_WIDTHS.min, treatmentsPanelWidth),
+            ),
+          )
+        : DEFAULT_LAYOUT.treatmentsPanelWidth,
+    downloadOptionsOpen:
+      typeof downloadOptionsOpen === 'boolean'
+        ? downloadOptionsOpen
+        : DEFAULT_LAYOUT.downloadOptionsOpen,
+  };
+}
+
+export function sanitizeDownload(value: unknown): DownloadOptions {
+  const {
+    folder,
+    template,
+    impersonate,
+    impersonateTarget,
+    quality,
+    container,
+    audioFormat,
+    noPlaylist,
+    subtitles,
+    subtitleLanguages,
+    embedMetadata,
+    cookiesFrom,
+  } = fields(value);
+  const defaults = DEFAULT_DOWNLOAD_OPTIONS;
+  return {
+    folder: typeof folder === 'string' && path.isAbsolute(folder) ? folder : null,
+    template:
+      typeof template === 'string' &&
+      template.trim() !== '' &&
+      template.length <= MAX_TEMPLATE_LENGTH
+        ? template
+        : defaults.template,
+    impersonate: typeof impersonate === 'boolean' ? impersonate : defaults.impersonate,
+    impersonateTarget: isImpersonateTarget(impersonateTarget)
+      ? impersonateTarget
+      : defaults.impersonateTarget,
+    quality: isDownloadQuality(quality) ? quality : defaults.quality,
+    container: isVideoContainer(container) ? container : defaults.container,
+    audioFormat: isAudioFormat(audioFormat) ? audioFormat : defaults.audioFormat,
+    noPlaylist: typeof noPlaylist === 'boolean' ? noPlaylist : defaults.noPlaylist,
+    subtitles: isSubtitleMode(subtitles) ? subtitles : defaults.subtitles,
+    subtitleLanguages:
+      typeof subtitleLanguages === 'string' &&
+      subtitleLanguages.length <= MAX_SUBTITLE_LANGUAGES_LENGTH
+        ? subtitleLanguages
+        : defaults.subtitleLanguages,
+    embedMetadata: typeof embedMetadata === 'boolean' ? embedMetadata : defaults.embedMetadata,
+    cookiesFrom: isCookiesBrowser(cookiesFrom) ? cookiesFrom : defaults.cookiesFrom,
+  };
+}
+
+/**
+ * The recipe's track must be one of `trackIds`, else it is `null`. Files saved before the tool and
+ * the download options existed get their defaults.
+ */
 export function sanitizeSettings(value: unknown, trackIds: ReadonlySet<string>): Settings {
-  const { recipe, output } = fields(value);
+  const { recipe, output, tool, download, layout, zoomLevel } = fields(value);
   const clean = sanitizeRecipe(recipe);
   return {
     recipe:
       clean.trackId !== null && !trackIds.has(clean.trackId) ? { ...clean, trackId: null } : clean,
     output: sanitizeOutput(output),
+    tool: isToolId(tool) ? tool : DEFAULT_SETTINGS.tool,
+    download: sanitizeDownload(download),
+    layout: sanitizeLayout(layout),
+    // Brought within the limits of zooming as the window opens (`steppedZoomLevel`).
+    zoomLevel: typeof zoomLevel === 'number' && Number.isFinite(zoomLevel) ? zoomLevel : 0,
   };
 }
 
@@ -241,7 +372,10 @@ export class SettingsStore {
     return this.savedTracks;
   }
 
-  /** `recipe` and `output` are replaced as wholes, then sanitized. Returns the new settings. */
+  /**
+   * `recipe`, `output` and `download` are replaced as wholes, then sanitized. Returns the new
+   * settings.
+   */
   update(patch: Partial<Settings>): Settings {
     const next = sanitizeSettings({ ...this.current, ...patch }, this.trackIds());
     if (JSON.stringify(next) !== JSON.stringify(this.current)) {

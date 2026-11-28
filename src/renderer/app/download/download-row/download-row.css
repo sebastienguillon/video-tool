@@ -1,0 +1,86 @@
+/*
+ * The text takes what is left; where the download stands and what can be done have widths of their
+ * own, so that nothing moves as the figures change.
+ */
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px 84px;
+  align-items: center;
+  gap: 4px 16px;
+  min-height: 64px;
+  padding: 9px 12px 9px 16px;
+}
+
+.text {
+  display: grid;
+  min-width: 0;
+  line-height: 18px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+.name,
+.detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail {
+  color: var(--text-muted);
+  font-size: 12px;
+  user-select: text;
+}
+
+.message {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.state {
+  min-width: 0;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.status.done {
+  color: var(--success);
+}
+
+/* The bar on top, its figures under it, both from the left: the bar never moves. */
+.running {
+  display: grid;
+  gap: 5px;
+}
+
+.running .status {
+  display: block;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+/* A narrow list: where it stands and what can be done go under the text. */
+@container (width < 560px) {
+  :host {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .text {
+    grid-column: 1 / -1;
+  }
+}

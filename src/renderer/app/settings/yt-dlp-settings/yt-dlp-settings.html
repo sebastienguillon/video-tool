@@ -1,0 +1,134 @@
+@let installation = ytDlp.install();
+@let unavailable = ytDlp.installing() ? 'true' : null;
+
+@if (ytDlp.status() === null) {
+  <p class="looking" role="status"><app-icon class="spin" name="loader" /> Looking for yt-dlp…</p>
+} @else if (ytDlp.found(); as found) {
+  <dl>
+    <dt>Version</dt>
+    <dd>
+      <code>{{ found.version }}</code>
+    </dd>
+    <dt>Location</dt>
+    <dd>
+      <code>{{ found.path }}</code>
+      <span class="muted">
+        {{
+          found.source === 'managed'
+            ? 'Video Tool’s own copy, which it keeps up to date'
+            : 'Installed outside Video Tool'
+        }}
+      </span>
+    </dd>
+    <dt>Impersonation</dt>
+    <dd>
+      @if (found.impersonateTargets.length > 0) {
+        <span>{{ browsers(found.impersonateTargets) }}</span>
+      } @else {
+        <span>Not available: this yt-dlp was built without curl_cffi.</span>
+      }
+      @if (offersOwnCopy(found)) {
+        <p class="offer">
+          <span class="muted">Video Tool’s own copy can pass for every browser.</span>
+          <button
+            type="button"
+            class="button compact"
+            [attr.aria-disabled]="unavailable"
+            (click)="install()"
+          >
+            Download Video Tool’s own copy
+          </button>
+        </p>
+      }
+    </dd>
+    <dt>JavaScript</dt>
+    <dd>
+      @if (ytDlp.status()?.jsRuntime; as runtime) {
+        <span>Deno {{ runtime.version }}</span>
+        <span class="muted"> for YouTube’s scripts</span>
+      } @else {
+        <span class="missing">Deno was not found: YouTube may give fewer formats, or none.</span>
+        <!-- Its own line, under the sentence; the space starts it, as tags alone keep none. -->
+        <p class="hint command">
+          Install it, then check for updates: <code>{{ denoCommand }}</code>
+        </p>
+      }
+    </dd>
+  </dl>
+  <app-yt-dlp-update [info]="found" [installable]="installable()" />
+} @else {
+  <p class="warning-text">
+    <app-icon name="alert" /> Not found. Video Tool needs yt-dlp to download videos.
+  </p>
+  <div class="actions">
+    @if (installable()) {
+      <button
+        type="button"
+        class="button primary"
+        [attr.aria-disabled]="unavailable"
+        (click)="install()"
+      >
+        <app-icon name="download" /> Download yt-dlp
+      </button>
+    }
+    <button
+      type="button"
+      class="button"
+      [attr.aria-disabled]="ytDlp.looking() ? 'true' : unavailable"
+      (click)="findAgain()"
+    >
+      Look again
+    </button>
+    <!-- Always there, so that screen readers announce what comes into it. -->
+    <span class="looking" role="status">
+      @if (ytDlp.looking()) {
+        <app-icon class="spin" name="loader" /> Looking for yt-dlp…
+      }
+    </span>
+  </div>
+  <p class="hint">
+    Or install it yourself, then Look again: <code>{{ installCommand }}</code>
+  </p>
+}
+
+<!-- Always there, so that screen readers announce what comes into it; out of the way until then. -->
+<div class="install" [class.visually-hidden]="installation.step === 'idle'">
+  <p>
+    <span role="status">
+      @switch (installation.step) {
+        @case ('installing') {
+          Downloading yt-dlp…
+        }
+        @case ('done') {
+          yt-dlp {{ installation.version }} is installed.
+        }
+        @case ('error') {
+          <span class="error-text">{{ installation.message }}</span>
+        }
+      }
+    </span>
+    <!-- Out of the status: it changes many times a second. -->
+    @if (received(); as sizes) {
+      <span class="sizes">{{ sizes }}</span>
+    }
+  </p>
+  @if (installation.step === 'installing') {
+    <div
+      class="progress"
+      role="progressbar"
+      aria-label="Download of yt-dlp"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [class.indeterminate]="fraction() === null"
+      [style.--value]="fraction()"
+      [attr.aria-valuenow]="fraction() === null ? null : percent()"
+    ></div>
+  }
+</div>
+
+<p class="links">
+  <!-- No space before the icon: the link spaces it. -->
+  <a target="_blank" rel="noopener noreferrer" [href]="page"
+    >yt-dlp on GitHub<app-icon name="external-link"
+  /></a>
+</p>

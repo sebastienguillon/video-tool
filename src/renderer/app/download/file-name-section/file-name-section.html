@@ -1,0 +1,37 @@
+<section class="section" aria-labelledby="download-file-name-heading">
+  <h2 id="download-file-name-heading" class="section-title">File name</h2>
+  <div class="controls">
+    <input
+      #field
+      id="download-template"
+      type="text"
+      class="input"
+      spellcheck="false"
+      autocomplete="off"
+      aria-labelledby="download-file-name-heading"
+      aria-describedby="download-template-hint"
+      [attr.aria-invalid]="issue() !== null"
+      [value]="template()"
+      (input)="setTemplate($event)"
+    />
+    @if (changed()) {
+      <button
+        type="button"
+        class="icon-button small"
+        title="Back to %(title)s.%(ext)s"
+        aria-label="Reset the file name"
+        (click)="reset()"
+      >
+        <app-icon name="rotate-ccw" />
+      </button>
+    }
+  </div>
+  @if (issue(); as message) {
+    <p id="download-template-hint" class="hint error-text">{{ message }}</p>
+  } @else {
+    <p id="download-template-hint" class="hint">
+      A yt-dlp output template, like <code>%(title)s.%(ext)s</code>; <code>%(id)s</code>,
+      <code>%(uploader)s</code> and <code>%(upload_date)s</code> work too.
+    </p>
+  }
+</section>

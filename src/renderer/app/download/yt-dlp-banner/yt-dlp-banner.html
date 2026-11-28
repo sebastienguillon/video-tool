@@ -1,0 +1,55 @@
+@if (missing()) {
+  <div class="banner">
+    <app-icon name="alert" />
+    <div class="text">
+      <p role="alert">yt-dlp was not found. Video Tool needs it to download videos.</p>
+      @if (installing()) {
+        <div class="install">
+          <div
+            class="progress"
+            role="progressbar"
+            aria-label="Downloading yt-dlp"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [class.indeterminate]="percent() === null"
+            [style.--value]="(percent() ?? 0) / 100"
+            [attr.aria-valuenow]="percent()"
+          ></div>
+          <span class="received">{{ received() }}</span>
+        </div>
+      } @else {
+        @if (error(); as message) {
+          <p class="error-text" role="alert">{{ message }}</p>
+        }
+      }
+    </div>
+    <div class="actions">
+      @if (installable()) {
+        <button
+          type="button"
+          class="button compact primary"
+          [attr.aria-disabled]="installing() ? 'true' : null"
+          (click)="install()"
+        >
+          @if (installing()) {
+            <app-icon class="spin" name="loader" /> Downloading yt-dlp…
+          } @else {
+            <app-icon name="download" /> Download yt-dlp
+          }
+        </button>
+      }
+      <button
+        type="button"
+        class="button compact"
+        [attr.aria-disabled]="looking() || installing() ? 'true' : null"
+        (click)="findAgain()"
+      >
+        @if (looking()) {
+          <app-icon class="spin" name="loader" /> Looking…
+        } @else {
+          <app-icon name="refresh-cw" /> Look again
+        }
+      </button>
+    </div>
+  </div>
+}

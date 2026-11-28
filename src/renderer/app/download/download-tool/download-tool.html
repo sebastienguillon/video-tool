@@ -1,0 +1,60 @@
+<header class="toolbar">
+  <h1>Download</h1>
+  <div class="toolbar-actions">
+    <button
+      type="button"
+      class="button"
+      title="Remove the downloads that are done, failed or canceled"
+      [disabled]="finishedCount() === 0"
+      (click)="clearFinished()"
+    >
+      Clear finished
+    </button>
+  </div>
+</header>
+<app-yt-dlp-banner />
+@if (environment.ffmpegMissing()) {
+  <div class="banner" role="alert">
+    <app-icon name="alert" />
+    <p>
+      ffmpeg was not found: downloads cannot merge a video with its audio, convert or embed, and may
+      be of lower quality. Install it, then restart Video Tool:
+      <code>{{ environment.installCommand }}</code>
+    </p>
+  </div>
+}
+<main class="workspace">
+  <!-- The link, then how it downloads: the options, which fold away under their command. -->
+  <div class="setup">
+    <app-link-form [dropping]="dropping()" />
+    <section class="options" aria-labelledby="download-options-heading">
+      <div class="options-header">
+        <h2 id="download-options-heading" class="options-title">Options</h2>
+        <button
+          type="button"
+          class="button compact"
+          aria-controls="download-options"
+          [attr.aria-expanded]="optionsOpen()"
+          (click)="toggleOptions()"
+        >
+          <app-icon [name]="optionsOpen() ? 'chevron-up' : 'chevron-down'" />
+          {{ optionsOpen() ? 'Hide' : 'Show' }}
+        </button>
+      </div>
+      @if (optionsOpen()) {
+        <div id="download-options" class="section-grid">
+          <!-- Where the files go, and what they are named: one column. -->
+          <div class="files">
+            <app-save-to-section />
+            <app-file-name-section />
+          </div>
+          <app-quality-section />
+          <app-browser-section />
+          <app-options-section />
+        </div>
+      }
+      <app-command-preview />
+    </section>
+  </div>
+  <app-download-list />
+</main>

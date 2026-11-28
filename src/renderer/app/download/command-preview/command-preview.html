@@ -1,0 +1,27 @@
+<section aria-labelledby="download-command-heading">
+  <div class="header">
+    <h2 id="download-command-heading" class="title">Command</h2>
+    <button
+      type="button"
+      class="icon-button small"
+      aria-label="Copy the command"
+      [class.copied]="copied()"
+      [title]="copied() ? 'Copied' : 'Copy the command'"
+      (click)="copy()"
+    >
+      <app-icon [name]="copied() ? 'check' : 'copy'" />
+    </button>
+    <span class="visually-hidden" aria-live="polite">{{ copied() ? 'Copied' : '' }}</span>
+  </div>
+  <code class="command">
+    @for (word of words(); track $index) {
+      <span class="word">{{ word }}</span
+      >&ngsp;
+    }
+  </code>
+  @if (failure(); as message) {
+    <p class="hint error-text" role="alert">{{ message }}</p>
+  } @else {
+    <p class="hint">Video Tool adds options to follow the progress.</p>
+  }
+</section>

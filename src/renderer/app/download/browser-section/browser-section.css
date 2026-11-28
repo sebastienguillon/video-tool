@@ -1,0 +1,27 @@
+.select {
+  width: 100%;
+}
+
+/* Under the checkbox's label, which it depends on. */
+.target {
+  margin: 4px 0 0 21px;
+}
+
+.warning-text {
+  display: flex;
+  gap: 6px;
+}
+
+.warning-text app-icon {
+  flex: none;
+  translate: 0 2px;
+}
+
+.field {
+  margin-top: 12px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 4px;
+}

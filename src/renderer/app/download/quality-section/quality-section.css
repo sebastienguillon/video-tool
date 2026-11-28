@@ -1,0 +1,12 @@
+.select {
+  width: 100%;
+}
+
+.field {
+  margin-top: 12px;
+}
+
+label {
+  display: block;
+  margin-bottom: 4px;
+}

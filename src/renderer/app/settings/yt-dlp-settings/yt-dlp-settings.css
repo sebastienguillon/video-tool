@@ -1,0 +1,106 @@
+:host {
+  display: grid;
+  gap: 12px;
+}
+
+p {
+  margin: 0;
+}
+
+.looking,
+.warning-text {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.looking,
+.muted,
+.sizes {
+  color: var(--text-muted);
+}
+
+/* The same first column on every card, so that their facts line up down the page. */
+dl {
+  display: grid;
+  grid-template-columns: minmax(112px, max-content) minmax(0, 1fr);
+  gap: 8px 24px;
+  margin: 0;
+}
+
+dt {
+  color: var(--text-muted);
+}
+
+dd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+dd code {
+  min-width: 0;
+}
+
+/* Under what the copy found can pass for. */
+.offer {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hint {
+  margin: 0;
+}
+
+.missing {
+  color: var(--warning);
+}
+
+/* The command to install what is missing, on a line of its own in its description. */
+.hint.command {
+  flex-basis: 100%;
+}
+
+.install {
+  display: grid;
+  gap: 6px;
+}
+
+.install p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.sizes {
+  font-variant-numeric: tabular-nums;
+}
+
+.progress {
+  max-width: 360px;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.links a:hover {
+  text-decoration: underline;
+}

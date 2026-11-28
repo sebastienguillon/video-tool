@@ -1,6 +1,7 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { DESKTOP } from './desktop';
 import { ItemsStore } from './items-store';
+import { NavigationStore } from './navigation-store';
 import { TracksStore } from './tracks-store';
 
 /** Where dropped files go: the video list, or the audio list. */
@@ -12,34 +13,40 @@ export const TRACKS_DROP_ATTRIBUTE = 'data-drop-tracks';
 /**
  * Files dragged from the file manager onto the window, wherever they are dropped. Fed with the
  * document's drag events; drags that carry no files (text, say) are left alone.
+ *
+ * Files are only taken while the treatments show: other views have no list to add them to, so
+ * there the drop is refused, unless the view takes the drag itself (the download tool takes links,
+ * which a browser may send along with a file).
  */
 @Injectable({ providedIn: 'root' })
 export class FileDrop {
   private readonly desktop = inject(DESKTOP);
   private readonly items = inject(ItemsStore);
   private readonly tracks = inject(TracksStore);
+  private readonly navigation = inject(NavigationStore);
 
-  /** Where files dragged over the window would go; `null` when none are. */
+  /** Where files dragged over the window would go; `null` when none are, or they are refused. */
   readonly target = signal<DropTarget | null>(null);
 
   enter(event: DragEvent): void {
-    if (!carriesFiles(event)) {
+    if (!carriesFiles(event) || this.takenByView(event)) {
       return;
     }
     event.preventDefault();
-    this.target.set(targetOf(event.target));
+    this.target.set(this.accepting() ? targetOf(event.target) : null);
   }
 
   over(event: DragEvent): void {
-    if (!carriesFiles(event)) {
+    if (!carriesFiles(event) || this.takenByView(event)) {
       return;
     }
-    // Allows the drop: without it, Chromium would navigate to the file.
+    // Refused or not, the drop is the app's: left to Chromium, it would navigate to the file.
     event.preventDefault();
+    const accepting = this.accepting();
     if (event.dataTransfer) {
-      event.dataTransfer.dropEffect = 'copy';
+      event.dataTransfer.dropEffect = accepting ? 'copy' : 'none';
     }
-    this.target.set(targetOf(event.target));
+    this.target.set(accepting ? targetOf(event.target) : null);
   }
 
   /**
@@ -56,11 +63,14 @@ export class FileDrop {
   }
 
   drop(event: DragEvent): void {
-    if (!carriesFiles(event)) {
+    if (!carriesFiles(event) || this.takenByView(event)) {
       return;
     }
     event.preventDefault();
     this.target.set(null);
+    if (!this.accepting()) {
+      return;
+    }
     const files = Array.from(event.dataTransfer?.files ?? []);
     // Files that are not on this computer (dragged from a web page, say) have no path.
     const paths = files.map((file) => this.desktop.pathForFile(file)).filter((path) => path !== '');
@@ -70,6 +80,18 @@ export class FileDrop {
     } else {
       void this.items.add(paths, skipped);
     }
+  }
+
+  private accepting(): boolean {
+    return this.navigation.view() === 'treatments';
+  }
+
+  /**
+   * Outside the treatments, a view that handled the drag on its way up to the document keeps it.
+   * The treatments have no such handler: the window is their drop target.
+   */
+  private takenByView(event: DragEvent): boolean {
+    return event.defaultPrevented && !this.accepting();
   }
 }
 

@@ -1,0 +1,34 @@
+<section class="section" aria-labelledby="download-folder-heading">
+  <h2 id="download-folder-heading" class="section-title">
+    <app-icon name="folder-open" /> Save to
+  </h2>
+  @if (folder(); as path) {
+    <p class="path" [title]="path">{{ path }}</p>
+  } @else {
+    <p class="path unknown">Your Videos folder</p>
+  }
+  <div class="actions">
+    <button
+      #chooseButton
+      type="button"
+      class="button compact"
+      aria-label="Choose the folder to save downloads in"
+      (click)="choose()"
+    >
+      Choose…
+    </button>
+    <button
+      type="button"
+      class="button compact"
+      aria-label="Open the folder downloads are saved in"
+      (click)="open()"
+    >
+      Open
+    </button>
+    @if (chosen()) {
+      <button type="button" class="button compact" (click)="useVideosFolder()">
+        {{ resetLabel }}
+      </button>
+    }
+  </div>
+</section>

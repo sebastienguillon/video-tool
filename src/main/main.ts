@@ -1,11 +1,22 @@
 import { IpcChannel } from '@shared/desktop-api';
 import { createLogger } from '@shared/log';
-import type { MessageBoxOptions } from 'electron';
 import { app, BrowserWindow, dialog, session } from 'electron';
+import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { AudioLibrary } from './audio-library';
-import { addVideos, broadcast, parseStrings, registerIpc } from './ipc';
+import { DownloadQueue } from './downloads/download-queue';
+import type { YtDlpWorkspace } from './downloads/yt-dlp';
+import { emptyWorkspace, YtDlpLocator, ytDlpEnvironment } from './downloads/yt-dlp';
+import { removeUnfinishedInstalls } from './downloads/yt-dlp-release';
+import {
+  addVideos,
+  broadcast,
+  FileOpenings,
+  parseStrings,
+  registerIpc,
+  YtDlpInstalls,
+} from './ipc';
 import { loadMediaTools } from './media/media-tools';
 import { setAppMenu } from './menu';
 import { probeAudio } from './media/probe';
@@ -14,7 +25,9 @@ import { APP_ORIGIN, contentSecurityPolicy, handleProtocols, registerSchemes } f
 import { Queue } from './queue';
 import { SettingsStore } from './settings-store';
 import { launchPaths, pathKey } from './video-files';
-import { createMainWindow, guardSessionEnd, originOf } from './window';
+import type { Work } from './window';
+import { createMainWindow, guardSessionEnd, originOf, stopQuestion } from './window';
+import { steppedZoomLevel } from './zoom';
 
 const log = createLogger('main');
 
@@ -28,7 +41,7 @@ if (userDataOverride !== null) {
   app.setPath('userData', path.resolve(userDataOverride));
 }
 
-/** How long quitting waits for ffmpeg to stop and partial files to go, before giving up. */
+/** How long quitting waits for ffmpeg and yt-dlp to stop and partial files to go, at most. */
 const STOP_TIMEOUT_MS = 15_000;
 
 /**
@@ -85,6 +98,21 @@ async function main(): Promise<void> {
   setAppMenu();
 
   const dataDir = app.getPath('userData');
+  // yt-dlp runs in a folder of its own: never wherever the app was started from, whose
+  // `yt-dlp.conf` it would read. What runs left there is deleted before it runs again.
+  const workDir = path.join(dataDir, 'yt-dlp-work');
+  void emptyWorkspace(workDir);
+  const workspace: YtDlpWorkspace = {
+    cwd: workDir,
+    env: ytDlpEnvironment(process.env, process.platform, os.homedir(), workDir),
+  };
+  // Looked for in the background, from the start: the window never waits for it, `getYtDlp` does.
+  const managedDir = path.join(dataDir, 'bin');
+  const ytDlp = new YtDlpLocator({ managedDir, workspace });
+  void ytDlp.status();
+  void removeUnfinishedInstalls(managedDir);
+  const installs = new YtDlpInstalls();
+
   const [tools, store] = await Promise.all([
     loadMediaTools(process.resourcesPath),
     SettingsStore.load(dataDir),
@@ -97,6 +125,16 @@ async function main(): Promise<void> {
     tools,
     onChange: (items) => {
       broadcast(IpcChannel.itemsChanged, items);
+    },
+  });
+  const downloads = new DownloadQueue({
+    // What the last search found: yt-dlp may have been installed or updated since the app started.
+    ytDlp: () => ytDlp.current()?.path ?? null,
+    // yt-dlp merges and converts with the treatments' ffmpeg; without one, it looks for its own.
+    ffmpegDir: tools === null ? null : path.dirname(tools.ffmpeg),
+    workspace,
+    onChange: (items) => {
+      broadcast(IpcChannel.downloadsChanged, items);
     },
   });
   const library = new AudioLibrary({
@@ -122,32 +160,66 @@ async function main(): Promise<void> {
     renderThumbnail:
       tools === null ? null : (file, durationSec) => renderThumbnail(tools, file, durationSec),
   });
-  registerIpc({ queue, library, store, tools, trustedOrigin, dataDir });
+  const openings = new FileOpenings(pendingFiles.length > 0);
+  registerIpc({
+    queue,
+    downloads,
+    library,
+    store,
+    tools,
+    ytDlp,
+    workspace,
+    installs,
+    trustedOrigin,
+    dataDir,
+    openedFiles: openings,
+  });
   hardenSession();
 
-  openFiles = (files) => {
-    if (files.length > 0) {
-      addVideos(queue, files).catch((error: unknown) => {
+  // A window opens on the treatments when files were opened that no window has shown yet
+  // (`openedFiles`): those of this launch, those macOS handed over while it started, and those
+  // opened while no window heard of them. Files that come later find the window on any tool:
+  // `announce` has it switch to the treatments.
+  const addFiles = (files: readonly string[], announce: boolean): void => {
+    if (files.length === 0) {
+      return;
+    }
+    addVideos(queue, files)
+      .then(() => {
+        if (announce) {
+          broadcast(IpcChannel.filesOpened, openings.open());
+        }
+      })
+      .catch((error: unknown) => {
         log.error('Cannot add the files to open:', error);
       });
-    }
   };
-  openFiles(pendingFiles.splice(0));
+  addFiles(pendingFiles.splice(0), false);
+  openFiles = (files) => {
+    addFiles(files, true);
+  };
 
-  // `stopping`: quitting is decided (confirmed, if videos were being processed) and the queue is
-  // being disposed of. `stopped`: done, the app may exit.
+  // `stopping`: quitting is decided (confirmed, if videos were being processed or downloaded) and
+  // the queues are being disposed of. `stopped`: done, the app may exit.
   let asking = false;
   let stopping = false;
   let stopped = false;
 
-  /** Quits, after asking if videos are being processed. ffmpeg is always stopped first. */
+  /** What quitting would stop now: then it asks first. */
+  const work = (): Work => ({ processing: queue.busy(), downloading: downloads.busy() });
+
+  /**
+   * Quits, after asking if videos are being processed or downloaded. ffmpeg and yt-dlp are always
+   * stopped first, and an install of yt-dlp is aborted.
+   */
   const quit = async (parent: BrowserWindow | null): Promise<void> => {
     if (asking || stopping) {
       return;
     }
-    if (queue.busy()) {
+    const busy = work();
+    if (busy.processing || busy.downloading) {
       asking = true;
-      const confirmed = await confirmStop(parent).finally(() => {
+      const confirmed = await confirmStop(parent, busy).finally(() => {
         asking = false;
       });
       if (!confirmed) {
@@ -159,9 +231,16 @@ async function main(): Promise<void> {
       }
     }
     stopping = true;
-    const done = Promise.allSettled([queue.dispose(), store.flush()]).then(() => false);
+    const done = Promise.allSettled([
+      queue.dispose(),
+      downloads.dispose(),
+      installs.abort(),
+      store.flush(),
+    ]).then(() => false);
     if (await Promise.race([done, delay(STOP_TIMEOUT_MS, true)])) {
-      log.error(`Processing did not stop within ${STOP_TIMEOUT_MS / 1000} s; quitting anyway.`);
+      log.error(
+        `Processing or downloads did not stop within ${STOP_TIMEOUT_MS / 1000} s; quitting anyway.`,
+      );
     }
     stopped = true;
     app.quit();
@@ -173,13 +252,20 @@ async function main(): Promise<void> {
       url: rendererUrl,
       preload: path.join(import.meta.dirname, 'preload.cjs'),
     });
+    // The zoom the window was left at, as it opens, within the limits; a reload keeps its zoom.
+    opened.webContents.once('did-finish-load', () => {
+      opened.webContents.zoomLevel = steppedZoomLevel(store.settings().zoomLevel, 0);
+    });
     opened.on('close', (event) => {
-      // Closing the last window quits, except on macOS, where processing goes on without it.
+      // The keys, the wheel and the menu zoom without telling: the zoom is kept as it closes.
+      store.update({ zoomLevel: opened.webContents.zoomLevel });
+      // Closing the last window quits, except on macOS, where processing and downloads go on
+      // without it.
       if (
         stopping ||
         process.platform === 'darwin' ||
         BrowserWindow.getAllWindows().length > 1 ||
-        !queue.busy()
+        (!queue.busy() && !downloads.busy())
       ) {
         return;
       }
@@ -193,11 +279,16 @@ async function main(): Promise<void> {
     });
     if (process.platform === 'win32') {
       guardSessionEnd(opened, {
-        busy: () => queue.busy(),
+        busy: () => queue.busy() || downloads.busy(),
         end: () => {
-          // None of the quit flow runs: ffmpeg is stopped and its partial file deleted right here.
-          log.warn('Windows is ending the session: processing stops.');
+          // None of the quit flow runs: ffmpeg and yt-dlp are stopped and their partial files
+          // deleted right here. An install has no time to remove its temporary file.
+          log.warn('Windows is ending the session: processing and downloads stop.');
           queue.abortNow();
+          downloads.abortNow();
+          void installs.abort();
+          // The window may not get to close: its zoom is kept now.
+          store.update({ zoomLevel: opened.webContents.zoomLevel });
           store.flushSync();
         },
       });
@@ -249,17 +340,9 @@ async function main(): Promise<void> {
   });
 }
 
-/** Asks whether to stop the videos being processed, and quit. */
-async function confirmStop(parent: BrowserWindow | null): Promise<boolean> {
-  const options: MessageBoxOptions = {
-    type: 'warning',
-    message: 'Videos are still being processed.',
-    detail: 'Quit and stop them? Unfinished videos are deleted; originals are not touched.',
-    buttons: ['Keep processing', 'Quit'],
-    defaultId: 0,
-    cancelId: 0,
-    noLink: true,
-  };
+/** Asks whether to stop the videos being processed or downloaded, and quit. */
+async function confirmStop(parent: BrowserWindow | null, work: Work): Promise<boolean> {
+  const options = stopQuestion(work);
   const { response } = parent
     ? await dialog.showMessageBox(parent, options)
     : await dialog.showMessageBox(options);
