@@ -3,12 +3,10 @@
  * Releases are named after their date (`2026.11.23`); nightly builds add the time they were built
  * (`2026.11.24.123456`), so comparing the numbers in order tells which came out last.
  */
+import type { ReleaseComparison } from './release';
 
 /** Where yt-dlp is published, and documented. */
 export const YT_DLP_PAGE = 'https://github.com/yt-dlp/yt-dlp';
-
-/** How an installed version compares with the latest release. */
-export type ReleaseComparison = 'outdated' | 'current' | 'unknown';
 
 /**
  * The numbers a version is made of: `2026.11.23` → [2026, 11, 23], `2026.11.24.123456` →

@@ -1,3 +1,4 @@
+import { FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
 import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import type { MessageBoxOptions } from 'electron';
 import { BrowserWindow, nativeTheme, shell } from 'electron';
@@ -9,7 +10,7 @@ export interface MainWindowOptions {
 }
 
 /** The web pages the interface links to (`target="_blank"`): they open in the default browser. */
-const EXTERNAL_PAGES: ReadonlySet<string> = new Set([YT_DLP_PAGE]);
+const EXTERNAL_PAGES: ReadonlySet<string> = new Set([YT_DLP_PAGE, FFMPEG_DOWNLOAD_PAGE]);
 
 /** Matches the renderer's background tokens, so the window never flashes white on open. */
 const BACKGROUND = { light: '#f6f6f7', dark: '#141518' } as const;

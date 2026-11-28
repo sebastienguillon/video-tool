@@ -11,6 +11,10 @@ export interface MediaTools {
   readonly ffprobe: string;
   /** As `ffmpeg -version` reports it, e.g. `7.1-full_build-www.gyan.dev`. */
   readonly version: string;
+  /** As `ffprobe -version` reports it: the same as `version` when both come from one build. */
+  readonly ffprobeVersion: string;
+  /** Both were found in `<resourcesDir>/bin`: shipped with the app, and updated with it. */
+  readonly bundled: boolean;
   /** Encoder names, e.g. `libx264`, `aac`: what re-encoding can use with this build. */
   readonly encoders: ReadonlySet<string>;
   /**
@@ -72,11 +76,20 @@ const RUN_TIMEOUT_MS = 15_000;
  * that changed (see `MediaFeatures`). Resolves to `null` when either is missing or does not run.
  */
 export async function loadMediaTools(resourcesDir: string | null): Promise<MediaTools | null> {
-  return loadMediaToolsIn(searchDirs(resourcesDir));
+  return loadMediaToolsIn(
+    searchDirs(resourcesDir),
+    resourcesDir === null ? null : bundledDir(resourcesDir),
+  );
 }
 
-/** As `loadMediaTools` does, looking in `dirs` only, in order. */
-export async function loadMediaToolsIn(dirs: readonly string[]): Promise<MediaTools | null> {
+/**
+ * As `loadMediaTools` does, looking in `dirs` only, in order. Tools found in `bundled`, the app's
+ * own folder, are `bundled`.
+ */
+export async function loadMediaToolsIn(
+  dirs: readonly string[],
+  bundled: string | null = null,
+): Promise<MediaTools | null> {
   const ffmpeg = find('ffmpeg', dirs);
   const ffprobe = find('ffprobe', dirs);
   if (ffmpeg === null || ffprobe === null) {
@@ -84,7 +97,7 @@ export async function loadMediaToolsIn(dirs: readonly string[]): Promise<MediaTo
     return null;
   }
   try {
-    const [version, encoders, codecs, , features] = await Promise.all([
+    const [version, encoders, codecs, probeVersion, features] = await Promise.all([
       execTool(ffmpeg, ['-hide_banner', '-version'], { timeoutMs: RUN_TIMEOUT_MS }),
       execTool(ffmpeg, ['-hide_banner', '-encoders'], { timeoutMs: RUN_TIMEOUT_MS }),
       execTool(ffmpeg, ['-hide_banner', '-codecs'], { timeoutMs: RUN_TIMEOUT_MS }),
@@ -95,6 +108,13 @@ export async function loadMediaToolsIn(dirs: readonly string[]): Promise<MediaTo
       ffmpeg,
       ffprobe,
       version: parseVersion(version.stdout.toString('utf8')),
+      ffprobeVersion: parseVersion(probeVersion.stdout.toString('utf8')),
+      // Only when both are the app's: VIDEO_TOOL_FFMPEG_DIR comes first, and one missing from the
+      // app's folder is taken from the PATH. Those are updated the way they were installed.
+      bundled:
+        bundled !== null &&
+        path.dirname(ffmpeg) === path.resolve(bundled) &&
+        path.dirname(ffprobe) === path.resolve(bundled),
       encoders: parseEncoders(encoders.stdout.toString('utf8')),
       decodable: parseDecodable(codecs.stdout.toString('utf8')),
       features,
@@ -160,10 +180,15 @@ async function probeFeatures(ffmpeg: string): Promise<MediaFeatures> {
   return { demuxTimeBase, fpsMode };
 }
 
+/** Where the app ships its own ffmpeg and ffprobe, if it does. */
+function bundledDir(resourcesDir: string): string {
+  return path.join(resourcesDir, 'bin');
+}
+
 function searchDirs(resourcesDir: string | null): string[] {
   return [
     process.env['VIDEO_TOOL_FFMPEG_DIR'],
-    resourcesDir === null ? undefined : path.join(resourcesDir, 'bin'),
+    resourcesDir === null ? undefined : bundledDir(resourcesDir),
     ...(process.env['PATH'] ?? '').split(path.delimiter),
     ...WELL_KNOWN_DIRS,
   ].filter((dir): dir is string => dir !== undefined && dir.trim() !== '');
@@ -186,10 +211,13 @@ function find(name: string, dirs: readonly string[]): string | null {
   return null;
 }
 
-/** `ffmpeg version 7.1-full_build-www.gyan.dev Copyright…` → `7.1-full_build-www.gyan.dev`. */
+/**
+ * `ffmpeg version 7.1-full_build-www.gyan.dev Copyright…` → `7.1-full_build-www.gyan.dev`; the
+ * same from `ffprobe version…`.
+ */
 export function parseVersion(output: string): string {
   const firstLine = output.split(/\r?\n/, 1)[0] ?? '';
-  const version = /^ffmpeg version (\S+)/.exec(firstLine)?.[1] ?? firstLine.trim();
+  const version = /^(?:ffmpeg|ffprobe) version (\S+)/.exec(firstLine)?.[1] ?? firstLine.trim();
   return version === '' ? 'unknown' : version;
 }
 

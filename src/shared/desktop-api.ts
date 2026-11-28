@@ -108,6 +108,10 @@ export interface DesktopBridge {
   readonly installYtDlp: () => Promise<YtDlpStatus>;
   readonly onYtDlpInstallProgress: (listener: (progress: InstallProgress) => void) => () => void;
 
+  // ffmpeg, which the treatments and downloads run: found at launch (`Environment.ffmpeg`).
+  /** The newest FFmpeg release that ffmpeg.org lists, e.g. `8.0.1`; asks ffmpeg.org each time. */
+  readonly latestFfmpegRelease: () => Promise<string>;
+
   // Download list, for this session only. One download runs at a time.
   readonly listDownloads: () => Promise<readonly DownloadItem[]>;
   /**
@@ -185,6 +189,7 @@ export const IpcChannel = {
   latestYtDlpRelease: 'ytdlp:latest-release',
   installYtDlp: 'ytdlp:install',
   ytDlpInstallProgress: 'ytdlp:install-progress',
+  latestFfmpegRelease: 'ffmpeg:latest-release',
   listDownloads: 'downloads:list',
   addDownload: 'downloads:add',
   cancelDownloads: 'downloads:cancel',

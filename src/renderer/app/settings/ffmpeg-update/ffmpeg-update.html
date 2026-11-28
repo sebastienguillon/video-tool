@@ -1,0 +1,54 @@
+@let state = check();
+
+<div class="check">
+  <button
+    type="button"
+    class="button"
+    [attr.aria-disabled]="state.step === 'checking' ? 'true' : null"
+    (click)="checkForUpdates()"
+  >
+    Check for updates
+  </button>
+  <!-- Always there, so that screen readers announce what comes into it. -->
+  <span class="outcome" role="status">
+    @switch (state.step) {
+      @case ('checking') {
+        <app-icon class="spin" name="loader" /> Checking ffmpeg.org…
+      }
+      @case ('done') {
+        @switch (state.comparison) {
+          @case ('current') {
+            ffmpeg and ffprobe are up to date: {{ state.latest }} is the latest FFmpeg release.
+          }
+          @case ('outdated') {
+            FFmpeg {{ state.latest }} is available; {{ versions(state.tools) }}.
+          }
+          @case ('unknown') {
+            <!-- Development builds are numbered after a commit, not a release. -->
+            The latest FFmpeg release is {{ state.latest }}; {{ builds(state.tools) }} cannot be
+            compared with it.
+          }
+        }
+        @if (state.comparison !== 'current') {
+          <!-- No space before the icon: the link spaces it. -->
+          <a target="_blank" rel="noopener noreferrer" [href]="downloadPage"
+            >Download it from ffmpeg.org<app-icon name="external-link"
+          /></a>
+        }
+      }
+      @case ('error') {
+        <span class="error-text">{{ state.message }}</span>
+      }
+    }
+  </span>
+</div>
+
+@if (outdated()) {
+  <p class="hint">
+    @if (command(); as line) {
+      Update it, then restart Video Tool: <code>{{ line }}</code>
+    } @else {
+      Update it the way you installed it, then restart Video Tool.
+    }
+  </p>
+}

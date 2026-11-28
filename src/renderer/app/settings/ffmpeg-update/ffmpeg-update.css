@@ -1,0 +1,34 @@
+:host {
+  display: grid;
+  gap: 8px;
+}
+
+.check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.outcome {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+.outcome a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.outcome a:hover {
+  text-decoration: underline;
+}
+
+.hint {
+  margin: 0;
+}

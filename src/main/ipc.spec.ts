@@ -79,6 +79,8 @@ describe('environmentOf and toolsIssue', () => {
     ffmpeg: '/usr/bin/ffmpeg',
     ffprobe: '/usr/bin/ffprobe',
     version,
+    ffprobeVersion: version,
+    bundled: false,
     encoders: new Set(['libx264', 'aac']),
     decodable: new Set(['h264', 'aac']),
     features,
@@ -86,12 +88,18 @@ describe('environmentOf and toolsIssue', () => {
   const dataDir = '/home/seb/.config/Video Tool';
   const videosDir = '/home/seb/Vidéos';
 
-  it('says which ffmpeg was found, and whether it can process videos', () => {
+  it('says which ffmpeg and ffprobe were found, and whether they can process videos', () => {
     // Ubuntu 22.04's: the older spellings will do.
     const old = tools('4.4.2-0ubuntu0.22.04.1', { demuxTimeBase: '-1', fpsMode: '-vsync' });
     expect(environmentOf(old, '2026.10.0', dataDir, videosDir, false)).toEqual({
       appVersion: '2026.10.0',
-      ffmpeg: { path: '/usr/bin/ffmpeg', version: '4.4.2-0ubuntu0.22.04.1', supported: true },
+      ffmpeg: {
+        path: '/usr/bin/ffmpeg',
+        version: '4.4.2-0ubuntu0.22.04.1',
+        ffprobe: { path: '/usr/bin/ffprobe', version: '4.4.2-0ubuntu0.22.04.1' },
+        supported: true,
+        bundled: false,
+      },
       dataDir,
       videosDir,
       openedFiles: false,
@@ -99,6 +107,19 @@ describe('environmentOf and toolsIssue', () => {
     expect(toolsIssue(old)).toBeNull();
     expect(environmentOf(null, '2026.10.0', dataDir, videosDir, false).ffmpeg).toBeNull();
     expect(toolsIssue(null)).toBeNull();
+  });
+
+  it('says when ffmpeg and ffprobe come with the app, and each one’s version', () => {
+    const shipped: MediaTools = {
+      ...tools('8.0.1', { demuxTimeBase: 'demux', fpsMode: '-fps_mode:v' }),
+      ffprobeVersion: '8.0',
+      bundled: true,
+    };
+    expect(environmentOf(shipped, '2026.10.0', dataDir, videosDir, false).ffmpeg).toMatchObject({
+      version: '8.0.1',
+      ffprobe: { version: '8.0' },
+      bundled: true,
+    });
   });
 
   it('refuses to process anything with an ffmpeg that lacks the options exact cuts need', () => {

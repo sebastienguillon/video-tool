@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { EnvironmentStore } from '../core/environment-store';
-import { Icon } from '../ui/icon/icon';
+import { FfmpegSettings } from './ffmpeg-settings/ffmpeg-settings';
 import { YtDlpSettings } from './yt-dlp-settings/yt-dlp-settings';
 
 /**
@@ -9,7 +9,7 @@ import { YtDlpSettings } from './yt-dlp-settings/yt-dlp-settings';
  */
 @Component({
   selector: 'app-settings-page',
-  imports: [Icon, YtDlpSettings],
+  imports: [FfmpegSettings, YtDlpSettings],
   templateUrl: './settings-page.html',
   styleUrl: './settings-page.css',
 })

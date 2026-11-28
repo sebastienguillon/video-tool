@@ -74,6 +74,7 @@ const bridge: DesktopBridge = {
     subscribe(IpcChannel.ytDlpInstallProgress, (progress) => {
       listener(progress as InstallProgress);
     }),
+  latestFfmpegRelease: invoke('latestFfmpegRelease'),
   listDownloads: invoke('listDownloads'),
   addDownload: invoke('addDownload'),
   cancelDownloads: invoke('cancelDownloads'),

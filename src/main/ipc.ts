@@ -28,6 +28,7 @@ import type { DownloadQueue } from './downloads/download-queue';
 import type { YtDlpLocator, YtDlpWorkspace } from './downloads/yt-dlp';
 import type { Fetch, LatestRelease } from './downloads/yt-dlp-release';
 import { installYtDlp, latestYtDlpRelease } from './downloads/yt-dlp-release';
+import { latestFfmpegRelease } from './media/ffmpeg-release';
 import type { MediaTools } from './media/media-tools';
 import { isSupported } from './media/media-tools';
 import type { Queue } from './queue';
@@ -266,6 +267,8 @@ export function registerIpc({
     releaseOf(await latestYtDlpRelease(fetch, process.platform, process.arch)),
   );
 
+  handle('latestFfmpegRelease', () => latestFfmpegRelease(fetch));
+
   handle('installYtDlp', () => {
     // Windows cannot replace a running executable, and a download would switch copies midway.
     if (downloads.busy()) {
@@ -395,7 +398,13 @@ export function environmentOf(
     ffmpeg:
       tools === null
         ? null
-        : { path: tools.ffmpeg, version: tools.version, supported: isSupported(tools) },
+        : {
+            path: tools.ffmpeg,
+            version: tools.version,
+            ffprobe: { path: tools.ffprobe, version: tools.ffprobeVersion },
+            supported: isSupported(tools),
+            bundled: tools.bundled,
+          },
     dataDir,
     videosDir,
     openedFiles,

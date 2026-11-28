@@ -5,7 +5,14 @@ import { App } from './app';
 import { DESKTOP } from './core/desktop';
 import { EnvironmentStore } from './core/environment-store';
 import { SettingsStore } from './core/settings-store';
-import { environment, FakeDesktop, queueItem, settle, text } from './testing/fake-desktop';
+import {
+  environment,
+  FakeDesktop,
+  ffmpegInfo,
+  queueItem,
+  settle,
+  text,
+} from './testing/fake-desktop';
 
 interface FakeTransfer {
   readonly types: readonly string[];
@@ -229,7 +236,7 @@ describe('App', () => {
     const outdated = (version: string) =>
       Promise.resolve({
         ...environment,
-        ffmpeg: { path: 'C:\\tools\\ffmpeg.exe', version, supported: false },
+        ffmpeg: { ...ffmpegInfo, path: 'C:\\tools\\ffmpeg.exe', version, supported: false },
       });
     desktop.respond('getEnvironment', () => outdated('3.2.4-full_build-www.gyan.dev'));
     await mount();
@@ -245,7 +252,7 @@ describe('App', () => {
     const outdated = (version: string) =>
       Promise.resolve({
         ...environment,
-        ffmpeg: { path: '/usr/bin/ffmpeg', version, supported: false },
+        ffmpeg: { ...ffmpegInfo, path: '/usr/bin/ffmpeg', version, supported: false },
       });
     desktop.platform = 'darwin';
     desktop.respond('getEnvironment', () => outdated('3.3.9'));

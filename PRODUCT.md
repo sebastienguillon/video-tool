@@ -27,7 +27,7 @@ on the last one used. The second, **Download**, saves videos from the web with y
 click Download. Its options are the few a download needs (where to save, quality, format,
 impersonating a browser, cookies, playlist, subtitles, metadata, file name), and it shows the yt-dlp
 command they make, so that the user never types that one either. Settings says which yt-dlp and
-ffmpeg the app uses, checks for a newer yt-dlp and downloads it.
+ffmpeg the app uses, checks for a newer yt-dlp and downloads it, and checks for a newer FFmpeg.
 
 ## Positioning
 
@@ -70,7 +70,8 @@ explains, few options, the command shown rather than hidden, and nothing left ha
 - yt-dlp is a separate program too, needed only by the Download tool. The app uses its own copy
   (`bin/` in the data folder), downloaded from yt-dlp's GitHub releases on request and checked
   against the SHA-256 GitHub publishes, or else one on the `PATH` or in the usual install folders
-  (winget, Scoop, Chocolatey, Homebrew, pipx, snap). It never contacts GitHub unless the user asks.
+  (winget, Scoop, Chocolatey, Homebrew, pipx, snap). It never contacts GitHub, nor ffmpeg.org,
+  unless the user asks.
   yt-dlp runs in a folder of the data folder (never where the app was started, whose `yt-dlp.conf`
   it would read), with a `PATH` that also holds those install folders, so that it finds Deno,
   which YouTube needs; Settings says whether it did.
@@ -133,8 +134,11 @@ explains, few options, the command shown rather than hidden, and nothing left ha
   that was there before or a video it saved. Quitting during downloads asks first, as for runs.
 - Settings: yt-dlp's version, where it is and whether it is the app's own copy, the browsers it can
   impersonate, a check for a newer release (on request), and a button that installs or updates the
-  app's own copy; a yt-dlp installed otherwise gets the command that updates it. Also ffmpeg's
-  version and path, the app's version and the data folder.
+  app's own copy; a yt-dlp installed otherwise gets the command that updates it. Also the version
+  and path of ffmpeg and of ffprobe, a check for a newer FFmpeg release on ffmpeg.org (on request;
+  none for the copies shipped with the app, which updates them), with the command that updates
+  ffmpeg where its path tells, then a restart, and a link to the FFmpeg downloads; the app's
+  version and the data folder.
 - Terminology: _video list_, _audio list_, _soundtrack_, _treatments_, _trim_, _exact_ and _fast_
   cuts, _source_ (the original video), _output_ (the new file), _output folder_, _data folder_;
   _tools_ (Treatments, Download), _download list_, _link_, _Video Tool’s own copy_ (of yt-dlp).

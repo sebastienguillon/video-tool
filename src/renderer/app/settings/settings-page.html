@@ -18,41 +18,7 @@
       convert what yt-dlp gets.
     </p>
     @if (env !== null) {
-      <div class="card">
-        @if (env.ffmpeg; as ffmpeg) {
-          <dl>
-            <dt>Version</dt>
-            <dd>
-              <code>{{ ffmpeg.version }}</code>
-              @if (!ffmpeg.supported) {
-                <span class="warning-text">
-                  Too old: ffmpeg {{ environment.minVersion }} or later is needed.
-                </span>
-              }
-            </dd>
-            <dt>Location</dt>
-            <dd>
-              <code>{{ ffmpeg.path }}</code>
-            </dd>
-          </dl>
-          @if (!ffmpeg.supported) {
-            <p class="hint">
-              @if (environment.updateCommand; as command) {
-                Update it, then restart Video Tool: <code>{{ command }}</code>
-              } @else {
-                Update it, then restart Video Tool.
-              }
-            </p>
-          }
-        } @else {
-          <p class="warning-text">
-            <app-icon name="alert" /> Not found. Video Tool needs ffmpeg to process videos.
-          </p>
-          <p class="hint">
-            Install it, then restart Video Tool: <code>{{ environment.installCommand }}</code>
-          </p>
-        }
-      </div>
+      <app-ffmpeg-settings class="card" />
     }
   </section>
 

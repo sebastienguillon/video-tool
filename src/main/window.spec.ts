@@ -1,3 +1,4 @@
+import { FFMPEG_DOWNLOAD_PAGE, FFMPEG_RELEASES_URL } from '@shared/ffmpeg-version';
 import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import type { BrowserWindow, WindowSessionEndEvent } from 'electron';
 import { EventEmitter } from 'node:events';
@@ -82,12 +83,16 @@ describe('createMainWindow', () => {
 
   it('opens the pages the interface links to in the default browser, and nothing else', () => {
     const window = open();
-    expect(window.openHandler?.({ url: YT_DLP_PAGE })).toEqual({ action: 'deny' });
-    expect(electron.openExternal).toHaveBeenCalledExactlyOnceWith(YT_DLP_PAGE);
+    for (const url of [YT_DLP_PAGE, FFMPEG_DOWNLOAD_PAGE]) {
+      electron.openExternal.mockClear();
+      expect(window.openHandler?.({ url }), url).toEqual({ action: 'deny' });
+      expect(electron.openExternal).toHaveBeenCalledExactlyOnceWith(url);
+    }
 
     electron.openExternal.mockClear();
     for (const url of [
       `${YT_DLP_PAGE}/releases`,
+      FFMPEG_RELEASES_URL,
       'https://example.com/',
       'file:///C:/Windows/System32/calc.exe',
       'app://bundle/settings',

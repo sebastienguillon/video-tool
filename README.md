@@ -13,8 +13,9 @@ It holds two tools, listed down the left side of the window, and opens on the la
 - **Download**: paste a link, click Download: [yt-dlp](https://github.com/yt-dlp/yt-dlp) saves the
   video, or a whole playlist, in your Videos folder (see [Downloading videos](#downloading-videos)).
 
-**Settings**, at the bottom of that list, says which yt-dlp and ffmpeg Video Tool uses, checks for a
-newer yt-dlp and downloads one (see [yt-dlp](#yt-dlp)). Ctrl+1 and Ctrl+2 (⌘1 and ⌘2 on macOS) open
+**Settings**, at the bottom of that list, says which yt-dlp, ffmpeg and ffprobe Video Tool uses,
+checks for a newer yt-dlp and downloads one (see [yt-dlp](#yt-dlp)), and checks for a newer FFmpeg
+(see [Requirements](#requirements)). Ctrl+1 and Ctrl+2 (⌘1 and ⌘2 on macOS) open
 the tools, Ctrl+, (⌘,) Settings.
 
 Ctrl (⌘) with + or -, or with the mouse wheel (or a pinch on a trackpad), zooms the window, from
@@ -319,6 +320,16 @@ Tool.
   (`3.2.18` for `3.2.18-0+deb9u1`); a build from git shows its whole name. Versions 3.4 to 4.3 are
   not refused, but untested.
 
+  Settings shows the version that ffmpeg and ffprobe each report, and where they are. **Check for
+  updates** asks ffmpeg.org for the latest FFmpeg release, only when clicked, and compares both
+  with it. When a newer release is out, Settings gives the command that updates ffmpeg when its
+  location tells (`winget upgrade Gyan.FFmpeg`, or the package winget installed it from,
+  `scoop update ffmpeg`, `choco upgrade ffmpeg`, `brew upgrade ffmpeg`,
+  `sudo snap refresh ffmpeg`), then a restart of Video Tool, which finds ffmpeg when it starts; and
+  a link to the FFmpeg downloads. A build from git (`N-118385-g0225fe857d`,
+  `2025-01-15-git-…-www.gyan.dev`) is named after a commit, not a release: it cannot be compared.
+  The ffmpeg and ffprobe shipped in `resources/bin/` are updated with the app, and not checked.
+
 - `yt-dlp`, for the Download tool only. Settings downloads Video Tool's own copy from GitHub in one
   click, or it uses one installed otherwise (`winget install yt-dlp.yt-dlp`, `brew install yt-dlp`,
   `pipx install yt-dlp`…): see [yt-dlp](#yt-dlp). Downloads also use the ffmpeg above, to merge and
@@ -414,7 +425,7 @@ Renderer (Angular 22)  ──window.videoTool──▶  Main process (Electron)
         ▲                                         │                  ▼ one at a time each
         └──────── app://, thumb://, track:// ─────┘          ffprobe, ffmpeg, yt-dlp
                                                                      ▲ releases, on request
-                                                                  GitHub
+                                                             GitHub, ffmpeg.org
 ```
 
 - **Main** (`src/main`): owns the video list, the queue, the audio list and the settings. It reads
@@ -427,8 +438,8 @@ Renderer (Angular 22)  ──window.videoTool──▶  Main process (Electron)
   `track://`. It also owns the download list: it runs `yt-dlp` one download at a time, reading the
   lines it asks yt-dlp to print (progress, titles, the files saved), and deletes what a download
   that does not finish was writing. It finds yt-dlp at launch, in the background, and asks GitHub
-  for its latest release, or downloads it, only when the user asks, through Electron's `net.fetch`,
-  which follows the system's proxy.
+  for its latest release, or downloads it, only when the user asks, as it asks ffmpeg.org for the
+  latest FFmpeg release, through Electron's `net.fetch`, which follows the system's proxy.
 - **Preload** (`src/preload`): exposes the typed bridge as `window.videoTool`; the renderer is
   sandboxed, without Node.js. On macOS, it also sends the main process the wheel events that zoom
   the page (Cmd + scrolling, pinching the trackpad), which Chromium handles itself elsewhere.

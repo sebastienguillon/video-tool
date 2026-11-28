@@ -1,6 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import type { YtDlpInfo, YtDlpRelease, YtDlpStatus } from '@shared/model';
+import { FFMPEG_DOWNLOAD_PAGE } from '@shared/ffmpeg-version';
+import type { FfmpegInfo, YtDlpInfo, YtDlpRelease, YtDlpStatus } from '@shared/model';
 import { YT_DLP_PAGE } from '@shared/yt-dlp-version';
 import { DESKTOP } from '../core/desktop';
 import { EnvironmentStore } from '../core/environment-store';
@@ -8,7 +9,9 @@ import { YtDlpStore } from '../core/yt-dlp-store';
 import {
   environment,
   FakeDesktop,
+  ffmpegInfo,
   jsRuntime,
+  latestFfmpeg,
   latestRelease,
   settle,
   text,
@@ -170,7 +173,7 @@ describe('SettingsPage', () => {
       'Or install it yourself, then Look again: winget install yt-dlp.yt-dlp',
     );
     expect(button('Download yt-dlp')).toBeDefined();
-    expect(button('Check for updates')).toBeUndefined();
+    expect(section('yt-dlp')?.querySelector('app-yt-dlp-update')).toBeNull();
 
     await focusable(async () => {
       const search = Promise.withResolvers<YtDlpStatus>();
@@ -374,39 +377,199 @@ describe('SettingsPage', () => {
     expect(link?.rel).toBe('noopener noreferrer');
   });
 
-  it('shows the ffmpeg found', async () => {
-    await mount();
-    expect(facts('ffmpeg')).toEqual(['Version: 7.1', 'Location: C:\\ffmpeg\\bin\\ffmpeg.exe']);
-    expect(section('ffmpeg')?.querySelector('.warning-text')).toBeNull();
-  });
+  describe('ffmpeg', () => {
+    const build = (version: string, ffprobeVersion = version): FfmpegInfo => ({
+      ...ffmpegInfo,
+      version,
+      ffprobe: { ...ffmpegInfo.ffprobe, version: ffprobeVersion },
+    });
+    /** Video Tool found `ffmpeg` when it started. */
+    const found = (ffmpeg: FfmpegInfo | null): void => {
+      desktop.respond('getEnvironment', () => Promise.resolve({ ...environment, ffmpeg }));
+    };
+    /** Each tool with what its row says, part by part: `ffmpeg: 8.0.1 C:\ffmpeg\bin\ffmpeg.exe`. */
+    const tools = (): string[] =>
+      [...(section('ffmpeg')?.querySelectorAll('dt') ?? [])].map((term) => {
+        const parts = term.nextElementSibling?.querySelectorAll('code, .warning-text, .muted');
+        return [`${text(term)}:`, ...[...(parts ?? [])].map((part) => text(part))].join(' ');
+      });
+    const check = (): HTMLButtonElement | undefined =>
+      [...(section('ffmpeg')?.querySelectorAll('button') ?? [])].find(
+        (candidate) => text(candidate) === 'Check for updates',
+      );
+    const checkForUpdates = async (): Promise<void> => {
+      check()?.click();
+      await render();
+    };
+    const status = (): string => text(host.querySelector('app-ffmpeg-update [role="status"]'));
+    const ffmpegHint = (): string => text(host.querySelector('app-ffmpeg-update .hint'));
 
-  it('says how to install ffmpeg when it is missing', async () => {
-    desktop.respond('getEnvironment', () => Promise.resolve({ ...environment, ffmpeg: null }));
-    await mount();
-    expect(facts('ffmpeg')).toEqual([]);
-    expect(text(section('ffmpeg')?.querySelector('.warning-text'))).toBe(
-      'Not found. Video Tool needs ffmpeg to process videos.',
-    );
-    expect(text(section('ffmpeg')?.querySelector('.hint'))).toBe(
-      'Install it, then restart Video Tool: winget install Gyan.FFmpeg',
-    );
-  });
+    it('shows ffmpeg and ffprobe, and asks ffmpeg.org nothing until asked', async () => {
+      await mount();
+      expect(tools()).toEqual([
+        `ffmpeg: ${ffmpegInfo.version} C:\\ffmpeg\\bin\\ffmpeg.exe`,
+        `ffprobe: ${ffmpegInfo.ffprobe.version} C:\\ffmpeg\\bin\\ffprobe.exe`,
+      ]);
+      expect(section('ffmpeg')?.querySelector('.warning-text')).toBeNull();
+      expect(check()).toBeDefined();
+      expect(status()).toBe('');
+      expect(desktop.callsTo('latestFfmpegRelease')).toEqual([]);
+    });
 
-  it('says when ffmpeg is too old, and how to update it', async () => {
-    desktop.respond('getEnvironment', () =>
-      Promise.resolve({
-        ...environment,
-        ffmpeg: { path: 'C:\\tools\\ffmpeg.exe', version: '3.2.4', supported: false },
-      }),
-    );
-    await mount();
-    expect(facts('ffmpeg')).toEqual([
-      'Version: 3.2.4 Too old: ffmpeg 4.4 or later is needed.',
-      'Location: C:\\tools\\ffmpeg.exe',
-    ]);
-    expect(text(section('ffmpeg')?.querySelector('.hint'))).toBe(
-      'Update it, then restart Video Tool: winget install Gyan.FFmpeg',
-    );
+    it('says how to install ffmpeg when it is missing, and checks nothing', async () => {
+      found(null);
+      await mount();
+      expect(tools()).toEqual([]);
+      expect(text(section('ffmpeg')?.querySelector('.warning-text'))).toBe(
+        'Not found. Video Tool needs ffmpeg to process videos.',
+      );
+      expect(text(section('ffmpeg')?.querySelector('.hint'))).toBe(
+        'Install it, then restart Video Tool: winget install Gyan.FFmpeg',
+      );
+      expect(check()).toBeUndefined();
+    });
+
+    it('says when ffmpeg is too old, and how to update it', async () => {
+      found({ ...build('3.2.4'), path: 'C:\\tools\\ffmpeg.exe', supported: false });
+      await mount();
+      expect(tools()[0]).toBe(
+        'ffmpeg: 3.2.4 Too old: ffmpeg 4.4 or later is needed. C:\\tools\\ffmpeg.exe',
+      );
+      expect(text(section('ffmpeg')?.querySelector('.hint'))).toBe(
+        'Update it, then restart Video Tool: winget install Gyan.FFmpeg',
+      );
+      // Said once: the check adds no second way to update it.
+      await checkForUpdates();
+      expect(status()).toBe(
+        `FFmpeg ${latestFfmpeg} is available; ffmpeg and ffprobe are 3.2.4. Download it from ffmpeg.org`,
+      );
+      expect(host.querySelector('app-ffmpeg-update .hint')).toBeNull();
+    });
+
+    it('says when ffmpeg and ffprobe are up to date', async () => {
+      await mount();
+      await checkForUpdates();
+      expect(desktop.callsTo('latestFfmpegRelease')).toHaveLength(1);
+      expect(status()).toBe(
+        'ffmpeg and ffprobe are up to date: 8.0.1 is the latest FFmpeg release.',
+      );
+      expect(host.querySelector('app-ffmpeg-update [role="status"] a')).toBeNull();
+      expect(host.querySelector('app-ffmpeg-update .hint')).toBeNull();
+    });
+
+    it('gives the command that updates an ffmpeg out of date, and links to ffmpeg.org', async () => {
+      found({
+        ...build('7.1-full_build-www.gyan.dev'),
+        path: 'C:\\Users\\Sébastien\\AppData\\Local\\Microsoft\\WinGet\\Links\\ffmpeg.exe',
+      });
+      await mount();
+      await checkForUpdates();
+      expect(status()).toBe(
+        'FFmpeg 8.0.1 is available; ffmpeg and ffprobe are 7.1. Download it from ffmpeg.org',
+      );
+      const link = host.querySelector<HTMLAnchorElement>('app-ffmpeg-update [role="status"] a');
+      expect(link?.getAttribute('href')).toBe(FFMPEG_DOWNLOAD_PAGE);
+      expect(link?.target).toBe('_blank');
+      expect(link?.rel).toBe('noopener noreferrer');
+      expect(ffmpegHint()).toBe('Update it, then restart Video Tool: winget upgrade Gyan.FFmpeg');
+    });
+
+    it('names each version when ffmpeg and ffprobe differ', async () => {
+      found(build('7.1', '7.0.2'));
+      await mount();
+      await checkForUpdates();
+      expect(status()).toBe(
+        'FFmpeg 8.0.1 is available; ffmpeg is 7.1 and ffprobe is 7.0.2. Download it from ffmpeg.org',
+      );
+      // Its path tells nothing of how it was installed.
+      expect(ffmpegHint()).toBe('Update it the way you installed it, then restart Video Tool.');
+    });
+
+    it('names only the tool out of date', async () => {
+      found(build('8.0.1', '7.1'));
+      await mount();
+      await checkForUpdates();
+      expect(status()).toBe(
+        'FFmpeg 8.0.1 is available; ffprobe is 7.1. Download it from ffmpeg.org',
+      );
+    });
+
+    it('says when a build from git cannot be compared with the latest release', async () => {
+      found(build('2025-01-15-git-4f3c9f2f03-full_build-www.gyan.dev'));
+      await mount();
+      await checkForUpdates();
+      expect(status()).toBe(
+        'The latest FFmpeg release is 8.0.1; this build (2025-01-15-git-4f3c9f2f03-full_build-www.gyan.dev) cannot be compared with it. Download it from ffmpeg.org',
+      );
+      expect(host.querySelector('app-ffmpeg-update .hint')).toBeNull();
+    });
+
+    it('shows the check under way once, then why it failed, and checks again on request', async () => {
+      const answer = Promise.withResolvers<string>();
+      desktop.respond('latestFfmpegRelease', () => answer.promise);
+      await mount();
+      await checkForUpdates();
+      expect(status()).toBe('Checking ffmpeg.org…');
+      expect(check()?.getAttribute('aria-disabled')).toBe('true');
+      await checkForUpdates();
+      expect(desktop.callsTo('latestFfmpegRelease')).toHaveLength(1);
+
+      answer.reject(
+        new Error(
+          "Error invoking remote method 'ffmpeg:latest-release': Error: ffmpeg.org lists no release.",
+        ),
+      );
+      await render();
+      expect(status()).toBe('ffmpeg.org lists no release.');
+      expect(host.querySelector('app-ffmpeg-update .error-text')).not.toBeNull();
+      expect(check()?.hasAttribute('aria-disabled')).toBe(false);
+
+      desktop.respond('latestFfmpegRelease', () => Promise.resolve(latestFfmpeg));
+      await checkForUpdates();
+      expect(status()).toBe(
+        'ffmpeg and ffprobe are up to date: 8.0.1 is the latest FFmpeg release.',
+      );
+    });
+
+    it('keeps what the check found after leaving Settings', async () => {
+      await mount();
+      await checkForUpdates();
+      fixture.destroy();
+      fixture = TestBed.createComponent(SettingsPage);
+      host = fixture.nativeElement as HTMLElement;
+      await render();
+      expect(status()).toBe(
+        'ffmpeg and ffprobe are up to date: 8.0.1 is the latest FFmpeg release.',
+      );
+      expect(desktop.callsTo('latestFfmpegRelease')).toHaveLength(1);
+    });
+
+    it('offers no check for the tools shipped with Video Tool, which updates them', async () => {
+      found({ ...ffmpegInfo, bundled: true });
+      await mount();
+      expect(tools()).toEqual([
+        `ffmpeg: ${ffmpegInfo.version} C:\\ffmpeg\\bin\\ffmpeg.exe Comes with Video Tool, which updates it`,
+        `ffprobe: ${ffmpegInfo.ffprobe.version} C:\\ffmpeg\\bin\\ffprobe.exe Comes with Video Tool, which updates it`,
+      ]);
+      expect(check()).toBeUndefined();
+    });
+
+    it('links to the FFmpeg downloads, also when ffmpeg is missing', async () => {
+      const link = (): HTMLAnchorElement | null | undefined =>
+        section('ffmpeg')?.querySelector<HTMLAnchorElement>('.links a');
+      await mount();
+      expect(text(link())).toBe('FFmpeg downloads');
+      expect(link()?.getAttribute('href')).toBe(FFMPEG_DOWNLOAD_PAGE);
+      expect(link()?.target).toBe('_blank');
+      expect(link()?.rel).toBe('noopener noreferrer');
+
+      TestBed.resetTestingModule();
+      desktop = new FakeDesktop();
+      TestBed.configureTestingModule({ providers: [{ provide: DESKTOP, useValue: desktop }] });
+      found(null);
+      await mount();
+      expect(link()?.getAttribute('href')).toBe(FFMPEG_DOWNLOAD_PAGE);
+    });
   });
 
   it('says which Video Tool this is, and where it keeps its data', async () => {

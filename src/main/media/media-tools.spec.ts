@@ -6,6 +6,7 @@ import { execTool } from './exec';
 import {
   isSupported,
   loadMediaTools,
+  loadMediaToolsIn,
   parseDecodable,
   parseEncoders,
   parseVersion,
@@ -20,6 +21,11 @@ describe('parseVersion', () => {
       ),
     ).toBe('7.1-full_build-www.gyan.dev');
     expect(parseVersion('ffmpeg version n6.1.1 Copyright')).toBe('n6.1.1');
+    expect(
+      parseVersion(
+        'ffprobe version N-118385-g0225fe857d-20250127 Copyright (c) 2007-2025 the FFmpeg developers\n',
+      ),
+    ).toBe('N-118385-g0225fe857d-20250127');
     expect(parseVersion('something else\n')).toBe('something else');
     expect(parseVersion('')).toBe('unknown');
   });
@@ -73,6 +79,9 @@ describe.skipIf(ffmpegMissing)('loadMediaTools', () => {
     const tools = await loadMediaTools(null);
     expect(tools?.ffmpeg).toBe(found.ffmpeg);
     expect(tools?.version).not.toBe('unknown');
+    // One build: ffprobe says the same version.
+    expect(tools?.ffprobeVersion).toBe(tools?.version);
+    expect(tools?.bundled).toBe(false);
     expect(tools?.encoders.has('aac')).toBe(true);
     expect(tools?.decodable.has('aac')).toBe(true);
   });
@@ -123,6 +132,37 @@ describe.skipIf(ffmpegMissing)('loadMediaTools', () => {
     }
     const tools = await loadMediaTools(resources);
     expect(tools?.ffmpeg).toBe(path.join(resources, 'bin', path.basename(found.ffmpeg)));
+    expect(tools?.bundled).toBe(true);
+  });
+
+  it('tells the tools shipped with the app from those found elsewhere', async () => {
+    const dir = path.dirname(requireTools().ffmpeg);
+    expect((await loadMediaToolsIn([dir], dir))?.bundled).toBe(true);
+    // Found before the app's own folder, or with it empty.
+    expect((await loadMediaToolsIn([dir], path.join(dir, 'bundled')))?.bundled).toBe(false);
+  });
+
+  it('takes the pair for the app’s only when both tools are in its folder', async (context) => {
+    const found = requireTools();
+    const dir = path.dirname(found.ffmpeg);
+    const onlyFfmpeg = await mkdtemp(path.join(os.tmpdir(), 'video-tool-bundled-'));
+    const onlyFfprobe = await mkdtemp(path.join(os.tmpdir(), 'video-tool-bundled-'));
+    dirs.push(onlyFfmpeg, onlyFfprobe);
+    try {
+      await link(found.ffmpeg, path.join(onlyFfmpeg, path.basename(found.ffmpeg)));
+      await link(found.ffprobe, path.join(onlyFfprobe, path.basename(found.ffprobe)));
+    } catch {
+      context.skip('Cannot link ffmpeg into a temporary folder (another drive)');
+    }
+    // The other tool comes from elsewhere, and is updated the way it was installed.
+    const withFfmpeg = await loadMediaToolsIn([onlyFfmpeg, dir], onlyFfmpeg);
+    expect(withFfmpeg?.ffmpeg).toBe(path.join(onlyFfmpeg, path.basename(found.ffmpeg)));
+    expect(withFfmpeg?.ffprobe).toBe(found.ffprobe);
+    expect(withFfmpeg?.bundled).toBe(false);
+    const withFfprobe = await loadMediaToolsIn([onlyFfprobe, dir], onlyFfprobe);
+    expect(withFfprobe?.ffprobe).toBe(path.join(onlyFfprobe, path.basename(found.ffprobe)));
+    expect(withFfprobe?.ffmpeg).toBe(found.ffmpeg);
+    expect(withFfprobe?.bundled).toBe(false);
   });
 
   it.skipIf(process.platform !== 'win32')('resolves to null when they are nowhere', async () => {

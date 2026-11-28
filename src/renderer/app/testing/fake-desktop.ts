@@ -5,6 +5,7 @@ import type {
   DownloadItem,
   DownloadOptions,
   Environment,
+  FfmpegInfo,
   InstallProgress,
   JsRuntime,
   QueueItem,
@@ -26,9 +27,21 @@ type Listener<T> = (value: T) => void;
 
 export const NOTHING_ADDED: AddResult = { added: 0, duplicates: 0, ignored: 0, truncated: false };
 
+/** ffmpeg and ffprobe as Gyan builds them, unzipped by hand. */
+export const ffmpegInfo: FfmpegInfo = {
+  path: 'C:\\ffmpeg\\bin\\ffmpeg.exe',
+  version: '8.0.1-essentials_build-www.gyan.dev',
+  ffprobe: { path: 'C:\\ffmpeg\\bin\\ffprobe.exe', version: '8.0.1-essentials_build-www.gyan.dev' },
+  supported: true,
+  bundled: false,
+};
+
+/** The newest FFmpeg release, as ffmpeg.org lists it: the one `ffmpegInfo` comes from. */
+export const latestFfmpeg = '8.0.1';
+
 export const environment: Environment = {
   appVersion: '2026.10.0-alpha.1',
-  ffmpeg: { path: 'C:\\ffmpeg\\bin\\ffmpeg.exe', version: '7.1', supported: true },
+  ffmpeg: ffmpegInfo,
   dataDir: 'C:\\Users\\Sébastien\\AppData\\Roaming\\Video Tool',
   videosDir: 'C:\\Users\\Sébastien\\Videos',
   openedFiles: false,
@@ -209,6 +222,8 @@ export class FakeDesktop implements DesktopBridge {
     this.installListeners.add(listener);
     return () => this.installListeners.delete(listener);
   };
+  readonly latestFfmpegRelease = (): Promise<string> =>
+    this.call('latestFfmpegRelease', [], () => Promise.resolve(latestFfmpeg));
   readonly listDownloads = (): Promise<readonly DownloadItem[]> =>
     this.call('listDownloads', [], () => Promise.resolve(this.downloads));
   /** Lists a queued download, as the main process does. */

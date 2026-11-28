@@ -41,16 +41,6 @@ h2 {
   background: var(--surface);
 }
 
-.card p {
-  margin: 0;
-}
-
-.warning-text {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 /* The same first column on every card, so that their facts line up down the page. */
 dl {
   display: grid;

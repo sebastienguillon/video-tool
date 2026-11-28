@@ -1,0 +1,58 @@
+@if (environment.environment()?.ffmpeg; as ffmpeg) {
+  <dl>
+    <dt>ffmpeg</dt>
+    <dd>
+      <!-- The space keeps the version and the path apart in the text, as flex gaps are not read. -->
+      <code>{{ ffmpeg.version }}</code
+      >&ngsp;
+      @if (!ffmpeg.supported) {
+        <span class="warning-text">
+          Too old: ffmpeg {{ environment.minVersion }} or later is needed.
+        </span>
+      }
+      <span class="location">
+        <code>{{ ffmpeg.path }}</code>
+        @if (ffmpeg.bundled) {
+          <span class="muted"> Comes with Video Tool, which updates it</span>
+        }
+      </span>
+    </dd>
+    <dt>ffprobe</dt>
+    <dd>
+      <code>{{ ffmpeg.ffprobe.version }}</code
+      >&ngsp;
+      <span class="location">
+        <code>{{ ffmpeg.ffprobe.path }}</code>
+        @if (ffmpeg.bundled) {
+          <span class="muted"> Comes with Video Tool, which updates it</span>
+        }
+      </span>
+    </dd>
+  </dl>
+  @if (!ffmpeg.supported) {
+    <p class="hint">
+      @if (environment.updateCommand; as command) {
+        Update it, then restart Video Tool: <code>{{ command }}</code>
+      } @else {
+        Update it, then restart Video Tool.
+      }
+    </p>
+  }
+  @if (!ffmpeg.bundled) {
+    <app-ffmpeg-update [tools]="ffmpeg" />
+  }
+} @else {
+  <p class="warning-text">
+    <app-icon name="alert" /> Not found. Video Tool needs ffmpeg to process videos.
+  </p>
+  <p class="hint">
+    Install it, then restart Video Tool: <code>{{ environment.installCommand }}</code>
+  </p>
+}
+
+<p class="links">
+  <!-- No space before the icon: the link spaces it. -->
+  <a target="_blank" rel="noopener noreferrer" [href]="downloadPage"
+    >FFmpeg downloads<app-icon name="external-link"
+  /></a>
+</p>

@@ -324,19 +324,34 @@ export interface AddResult {
 export interface Environment {
   readonly appVersion: string;
   /** `null` when ffmpeg or ffprobe cannot be found: nothing can be processed. */
-  readonly ffmpeg: {
-    readonly path: string;
-    /** As ffmpeg reports it, e.g. `7.1-full_build-www.gyan.dev`. */
-    readonly version: string;
-    /** `false` when it lacks options the treatments need: nothing can be processed either. */
-    readonly supported: boolean;
-  } | null;
+  readonly ffmpeg: FfmpegInfo | null;
   /** The data folder, which holds the settings and the audio list. */
   readonly dataDir: string;
   /** The user's Videos folder (Movies on macOS): downloads go there unless another is chosen. */
   readonly videosDir: string;
   /** This launch was asked to open files ("Open with", a drop on the icon): show the treatments. */
   readonly openedFiles: boolean;
+}
+
+/** The ffmpeg and ffprobe that Video Tool found when it started, and runs until it quits. */
+export interface FfmpegInfo {
+  /** Absolute path of ffmpeg. */
+  readonly path: string;
+  /** As `ffmpeg -version` reports it, e.g. `7.1-full_build-www.gyan.dev`. */
+  readonly version: string;
+  readonly ffprobe: {
+    /** Absolute path of ffprobe. */
+    readonly path: string;
+    /** As `ffprobe -version` reports it: the same as ffmpeg's when both come from one build. */
+    readonly version: string;
+  };
+  /** `false` when ffmpeg lacks options the treatments need: nothing can be processed either. */
+  readonly supported: boolean;
+  /**
+   * Both shipped with the app, in its resources: they are updated with it, so they are never
+   * checked for updates.
+   */
+  readonly bundled: boolean;
 }
 
 /**

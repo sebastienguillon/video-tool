@@ -36,6 +36,8 @@ const FAKE_TOOLS: MediaTools = {
   ffmpeg: 'ffmpeg',
   ffprobe: 'ffprobe',
   version: 'test',
+  ffprobeVersion: 'test',
+  bundled: false,
   encoders: new Set(['libx264', 'aac']),
   decodable: new Set(['h264', 'aac']),
   features: { demuxTimeBase: 'demux', fpsMode: '-fps_mode:v' },
