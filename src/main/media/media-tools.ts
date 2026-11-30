@@ -189,9 +189,23 @@ function searchDirs(resourcesDir: string | null): string[] {
   return [
     process.env['VIDEO_TOOL_FFMPEG_DIR'],
     resourcesDir === null ? undefined : bundledDir(resourcesDir),
-    ...(process.env['PATH'] ?? '').split(path.delimiter),
+    ...pathDirs(process.env['PATH']),
     ...WELL_KNOWN_DIRS,
   ].filter((dir): dir is string => dir !== undefined && dir.trim() !== '');
+}
+
+/**
+ * The absolute folders of `value`, a PATH, in order. Relative entries are left out: Video Tool
+ * never runs a program found from wherever it was started.
+ */
+export function pathDirs(value: string | undefined): string[] {
+  return (
+    (value ?? '')
+      .split(path.delimiter)
+      // PATH entries may be quoted on Windows.
+      .map((dir) => dir.trim().replace(/^"(.*)"$/, '$1'))
+      .filter((dir) => dir !== '' && path.isAbsolute(dir))
+  );
 }
 
 function find(name: string, dirs: readonly string[]): string | null {

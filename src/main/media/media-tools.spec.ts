@@ -10,8 +10,24 @@ import {
   parseDecodable,
   parseEncoders,
   parseVersion,
+  pathDirs,
 } from './media-tools';
 import { ffmpegMissing, requireTools } from './testing/fixtures';
+
+describe('pathDirs', () => {
+  it('keeps the absolute folders of the PATH, in order, unquoted', () => {
+    const tools = path.resolve('/tools/ffmpeg/bin');
+    const quoted = path.resolve('/Program Files/ffmpeg/bin');
+    expect(pathDirs([tools, '', ` "${quoted}" `].join(path.delimiter))).toEqual([tools, quoted]);
+  });
+
+  it('leaves out the folders that depend on where the app was started', () => {
+    const tools = path.resolve('/tools/ffmpeg/bin');
+    const value = ['.', 'bin', '..', '"node_modules/.bin"', tools].join(path.delimiter);
+    expect(pathDirs(value)).toEqual([tools]);
+    expect(pathDirs(undefined)).toEqual([]);
+  });
+});
 
 describe('parseVersion', () => {
   it('reads the version from the first line', () => {
