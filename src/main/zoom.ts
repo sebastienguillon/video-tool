@@ -75,14 +75,16 @@ export function zoom(contents: Pick<WebContents, 'zoomLevel'>, command: ZoomComm
 }
 
 /**
- * What a key press asks of the zoom, by the character it types: Ctrl (Cmd on macOS) with + or =,
- * - or 0, the numpad's included. `null` for any other key, or with Alt (AltGr is Ctrl + Alt).
+ * What a key press asks of the zoom, by the character it types: Ctrl (Cmd on macOS, never both)
+ * with + or =, - or 0, the numpad's included. AZERTY types digits only with Shift, so the 0 keys
+ * also reset by their code. `null` for any other key, or with Alt (AltGr is Ctrl + Alt).
  */
 export function zoomKey(
-  input: Pick<Input, 'type' | 'key' | 'control' | 'meta' | 'alt'>,
+  input: Pick<Input, 'type' | 'key' | 'code' | 'control' | 'meta' | 'alt'>,
   platform: NodeJS.Platform,
 ): ZoomCommand | null {
-  const modifier = platform === 'darwin' ? input.meta : input.control;
+  const modifier =
+    platform === 'darwin' ? input.meta && !input.control : input.control && !input.meta;
   if (input.type !== 'keyDown' || !modifier || input.alt) {
     return null;
   }
@@ -95,7 +97,7 @@ export function zoomKey(
     case '0':
       return 'reset';
     default:
-      return null;
+      return input.code === 'Digit0' || input.code === 'Numpad0' ? 'reset' : null;
   }
 }
 

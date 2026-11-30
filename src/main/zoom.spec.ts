@@ -15,10 +15,18 @@ import {
   zoomKey,
 } from './zoom';
 
-type KeyInput = Pick<Input, 'type' | 'key' | 'control' | 'meta' | 'alt'>;
+type KeyInput = Pick<Input, 'type' | 'key' | 'code' | 'control' | 'meta' | 'alt'>;
 
 function key(character: string, modifiers: Partial<KeyInput> = {}): KeyInput {
-  return { type: 'keyDown', key: character, control: false, meta: false, alt: false, ...modifiers };
+  return {
+    type: 'keyDown',
+    key: character,
+    code: '',
+    control: false,
+    meta: false,
+    alt: false,
+    ...modifiers,
+  };
 }
 
 describe('zoomKey', () => {
@@ -36,10 +44,21 @@ describe('zoomKey', () => {
     }
   });
 
-  it('wants Cmd on macOS and Ctrl elsewhere', () => {
+  it('resets on the 0 keys of any layout, the keypad included', () => {
+    // AZERTY: the 0 key types à without Shift.
+    expect(zoomKey(key('à', { code: 'Digit0', control: true }), 'win32')).toBe('reset');
+    expect(zoomKey(key('à', { code: 'Digit0', meta: true }), 'darwin')).toBe('reset');
+    expect(zoomKey(key('0', { code: 'Numpad0', control: true }), 'win32')).toBe('reset');
+    expect(zoomKey(key('à', { code: 'Digit9', control: true }), 'win32')).toBeNull();
+  });
+
+  it('wants Cmd on macOS and Ctrl elsewhere, never both', () => {
     expect(zoomKey(key('+', { control: true }), 'darwin')).toBeNull();
     expect(zoomKey(key('+', { meta: true }), 'win32')).toBeNull();
     expect(zoomKey(key('+'), 'win32')).toBeNull();
+    expect(zoomKey(key('+', { control: true, meta: true }), 'win32')).toBeNull();
+    expect(zoomKey(key('+', { control: true, meta: true }), 'darwin')).toBeNull();
+    expect(zoomKey(key('à', { code: 'Digit0', control: true, meta: true }), 'linux')).toBeNull();
   });
 
   it('leaves other keys, key releases and AltGr alone', () => {
