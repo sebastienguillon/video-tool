@@ -38,7 +38,7 @@ describe('LengthField', () => {
     await fixture.whenStable();
   };
 
-  it('is labelled, shows 0 as a placeholder and gives an example', () => {
+  it('is labeled, shows 0 as a placeholder and gives an example', () => {
     expect(text(host.querySelector('label'))).toBe('Remove from the start');
     expect(host.querySelector('label')?.getAttribute('for')).toBe(input().id);
     expect(input().value).toBe('');

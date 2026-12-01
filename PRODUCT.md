@@ -145,15 +145,15 @@ explains, few options, the command shown rather than hidden, and nothing left ha
   processes; the renderer only shows them and asks for changes. No runtime npm dependencies and no
   native addons.
 - License: MIT, for the app's own code. If installers ever bundle `ffmpeg`/`ffprobe`, releases must
-  honour ffmpeg's license: an LGPL build comes with its license text and a pointer to its source; a
+  honor ffmpeg's license: an LGPL build comes with its license text and a pointer to its source; a
   GPL build (any with libx264 or libx265) must meet the GPL, which asks more.
 
 ## Brand Commitments
 
 - Name: **Video Tool**. Tagline: "Remove, swap and trim: quick treatments for a batch of videos."
 - App icon: a frame of film between two columns of perforations, the author's SG logo on it. Lime
-  (`#a8c70b`, the logo's own colour) on olive black (`#131510`, the ground of SG Tag, the author's
-  other app); the logo is drawn in the ground's colour on the lime frame. No text, since font
+  (`#a8c70b`, the logo's own color) on olive black (`#131510`, the ground of SG Tag, the author's
+  other app); the logo is drawn in the ground's color on the lime frame. No text, since font
   rendering varies. `scripts/build-icons.ts` draws it (on Apple's grid with a drop shadow for
   macOS, nearly full bleed for Windows and Linux, snapped to the pixel grid at 16 and 32 px) and
   writes the installer icons, `docs/brand/icon.svg` and `assets/icon.svg` (`pnpm icons`).

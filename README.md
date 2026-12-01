@@ -464,7 +464,7 @@ data folder is `%APPDATA%\Video Tool` on Windows,
 `VIDEO_TOOL_USER_DATA` names another.
 
 - Changes are saved as they are made. Each save replaces the file whole, so a crash never leaves
-  half of it. A value it does not recognise takes its default.
+  half of it. A value it does not recognize takes its default.
 - A `settings.json` that cannot be read (held by another program, or without permission) is tried
   again for about 0.4 s, then renamed `settings.json.unreadable-<date>`. One that is not valid JSON,
   or of another format version, is renamed `settings.json.corrupt-<date>`. The date is UTC, as in

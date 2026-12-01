@@ -57,13 +57,13 @@ ul {
   font-size: 20px;
 }
 
-/* Darker than the rail in both schemes: --hover is the rail's own colour in the light one. */
+/* Darker than the rail in both schemes: --hover is the rail's own color in the light one. */
 .entry:hover:not([aria-current='page']) {
   background: color-mix(in srgb, var(--text) 7%, transparent);
   color: var(--text);
 }
 
-/* The label keeps the text colour: on its tint, the accent is too faint for text this small. */
+/* The label keeps the text color: on its tint, the accent is too faint for text this small. */
 .entry[aria-current='page'] {
   background: var(--accent-soft);
   color: var(--text);

@@ -102,7 +102,7 @@ export function machineArgs(ffmpegDir: string | null): string[] {
   return [
     // `--print` implies `--quiet`, and `--simulate` unless it prints after the download: the
     // download must happen whatever is printed, and its progress be printed in quiet mode too. A
-    // pipe gets no colours.
+    // pipe gets no colors.
     ...['--quiet', '--no-simulate', '--progress', '--newline'],
     // The progress dictionaries, without the video's: always valid JSON, unknowns left out.
     ...['--progress-template', `download:${PREFIX}progress %(progress)j`],

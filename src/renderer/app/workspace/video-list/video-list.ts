@@ -51,9 +51,9 @@ export class VideoList {
    * one leaves the drop zone in place of the list, which takes the focus then (see `Workspace`).
    */
   protected remove(item: QueueItem, row: HTMLElement): void {
-    const neighbour = row.nextElementSibling ?? row.previousElementSibling;
-    if (row.contains(this.document.activeElement) && neighbour instanceof HTMLElement) {
-      neighbour.focus();
+    const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+    if (row.contains(this.document.activeElement) && neighbor instanceof HTMLElement) {
+      neighbor.focus();
     }
     void this.store.remove([item.id]);
   }

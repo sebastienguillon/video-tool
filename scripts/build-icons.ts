@@ -11,7 +11,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
-/** The SG logo's lime, on SG Tag's olive black. The logo on the frame takes the ground's colour. */
+/** The SG logo's lime, on SG Tag's olive black. The logo on the frame takes the ground's color. */
 const GROUND = '#131510';
 const FILM = '#a8c70b';
 
@@ -26,7 +26,7 @@ const LOGO_SHAPE =
   'M100 200A100 100 0 1 1 200 100A100 100 0 0 0 300 200A100 100 0 1 1 200 300A100 100 0 0 0 100 200';
 
 /**
- * The logo `width` wide, strokes included (440 on its grid), the centre of its grid at (x, y). A
+ * The logo `width` wide, strokes included (440 on its grid), the center of its grid at (x, y). A
  * `stroke` heavier than the logo's 40 keeps it from fading into the frame at 16 px.
  */
 function logo(x: number, y: number, width: number, stroke = 40): string {
@@ -48,21 +48,21 @@ function logo(x: number, y: number, width: number, stroke = 40): string {
  * at two scales.
  */
 function drawing(at: number, side: number): string {
-  const centre = at + side / 2;
+  const center = at + side / 2;
   const ground = `<rect x="${n(at)}" y="${n(at)}" width="${n(side)}" height="${n(side)}" rx="${n(side * 0.2245)}" fill="${GROUND}"/>`;
-  // Seven holes a side, centred, spanning the frame's height.
+  // Seven holes a side, centered, spanning the frame's height.
   const width = side * 0.066;
   const height = side * 0.05;
   let holes = '';
   for (const x of [at + side * 0.0875, at + side * 0.9125]) {
     for (let k = -3; k <= 3; k++) {
-      const y = centre + k * side * 0.112;
+      const y = center + k * side * 0.112;
       holes += `<rect x="${n(x - width / 2)}" y="${n(y - height / 2)}" width="${n(width)}" height="${n(height)}" rx="${n(side * 0.013)}"/>`;
     }
   }
   const frame = `<rect x="${n(at + side * 0.185)}" y="${n(at + side * 0.14)}" width="${n(side * 0.63)}" height="${n(side * 0.72)}" rx="${n(side * 0.05)}"/>`;
-  // The logo sits a little right of and below the centre of its grid, where its weight is.
-  const mark = logo(centre + side * 0.004, centre + side * 0.006, side * 0.473);
+  // The logo sits a little right of and below the center of its grid, where its weight is.
+  const mark = logo(center + side * 0.004, center + side * 0.006, side * 0.473);
   return `${ground}<g fill="${FILM}">${holes}${frame}</g>${mark}`;
 }
 

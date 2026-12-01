@@ -170,8 +170,8 @@ export class TrackList {
       this.stop();
     }
     if (row.contains(this.document.activeElement)) {
-      const neighbour = row.nextElementSibling ?? row.previousElementSibling;
-      (neighbour?.querySelector('input') ?? this.addButton().nativeElement).focus();
+      const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+      (neighbor?.querySelector('input') ?? this.addButton().nativeElement).focus();
     }
     void this.store.remove(track);
   }

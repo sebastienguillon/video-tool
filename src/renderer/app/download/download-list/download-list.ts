@@ -78,9 +78,9 @@ export class DownloadList {
    * last one leaves the focus to the link field (see `DownloadTool`).
    */
   protected remove(item: DownloadItem, row: HTMLElement): void {
-    const neighbour = row.nextElementSibling ?? row.previousElementSibling;
-    if (row.contains(this.document.activeElement) && neighbour instanceof HTMLElement) {
-      neighbour.focus();
+    const neighbor = row.nextElementSibling ?? row.previousElementSibling;
+    if (row.contains(this.document.activeElement) && neighbor instanceof HTMLElement) {
+      neighbor.focus();
     }
     void this.store.remove([item.id]);
   }
